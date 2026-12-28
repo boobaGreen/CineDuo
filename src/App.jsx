@@ -1129,7 +1129,10 @@ export default function App() {
                   {session.user.display_name}, {t(lang, 'tagline')}
                 </h1>
                 <p className="mt-2 text-xs text-zinc-400">
-                  {syncStatus.label} · {t(lang, 'inviteCode')}:{' '}
+                  {syncStatus.mode === 'error' && (
+                    <span className="mr-2 font-semibold text-red-300">● {syncStatus.label} ·</span>
+                  )}
+                  {t(lang, 'inviteCode')}:{' '}
                   <strong className="font-mono text-amber-300">{session.room.invite_code}</strong>
                 </p>
                 <div className="mt-5 flex flex-wrap gap-2.5">
