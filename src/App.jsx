@@ -1089,17 +1089,23 @@ export default function App() {
                     ? `${partner?.display_name || 'Partner'} online`
                     : `${partner?.display_name || 'Partner'} offline`
                 }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-zinc-300 hover:bg-white/[0.08] hover:text-white"
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                  isPartnerOnline
+                    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/20'
+                    : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-200'
+                }`}
               >
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    isPartnerOnline ? 'animate-pulse bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-zinc-500'
+                    isPartnerOnline
+                      ? 'animate-pulse bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]'
+                      : 'bg-zinc-500'
                   }`}
                 />
-                <span className="hidden sm:inline">
-                  {session.user.display_name} & {partner?.display_name || 'Partner'}
+                <span>
+                  {partner?.display_name || 'Partner'}
+                  {isPartnerOnline ? ' online' : ''}
                 </span>
-                <span className="sm:hidden">{members.length}/2</span>
               </button>
             )}
             <button
