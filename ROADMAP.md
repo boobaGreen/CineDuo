@@ -40,10 +40,22 @@
 ### Cosa ci **manca** ancora (Gap da colmare)
 - **🔴 Priorità alta — Auth & Stanze live:** Supabase Auth (Anonymous o Magic Link) + creazione stanza / ingresso con codice invito (`CINE-XXXX`) + link diretto WhatsApp.
 - **🔴 Priorità alta — Filtro «Solo sulle nostre piattaforme streaming»:** usare `with_watch_providers` + `watch_region` di TMDB dentro Esplora e Match.
-- **🟡 Priorità media — Multi-lingua (`IT + EN`) + regione streaming configurabile:** apre subito al mercato internazionale (~10x più grande).
 - **🟡 Priorità media — Import CSV da Letterboxd / IMDb + import JSON `v2` da CineMatch privato.**
 - **🟡 Priorità media — Privacy Policy, Termini & pulsante «Elimina account e stanza»** (obbligatorio per GDPR e store mobile).
 - **🟢 Priorità bassa — Condivisione Card «Match» / «Top del mese» (9:16)**, **Web Push**, **CineDuo Wrapped annuale**.
+
+### Piano Lingue & Regioni Streaming
+Lancio diretto con **5 lingue principali (+1 opzionale)** e **fallback automatico `→ en-US`** per trame/trailer mancanti:
+| Priorità | Lingua | Codice TMDB | Note mercato |
+|---|---|---|---|
+| **Subito** | **Inglese** | `en-US` | Mercato globale + copertura TMDB quasi 100% (include utenti India con regione `IN`) |
+| **Subito** | **Spagnolo** | `es-ES` | Spagna + America Latina (500M+ parlanti), ottimo archivio TMDB |
+| **Subito** | **Francese** | `fr-FR` | Francia, Belgio, Svizzera, Canada; forte pubblico cinefilo d'autore |
+| **Subito** | **Italiano** | `it-IT` | Già pronto, mercato di lancio naturale |
+| **Subito** | **Tedesco** | `de-DE` | Alta copertura TMDB e alta propensione a pagare per *Plus* |
+| **Bonus** | **Portoghese BR** | `pt-BR` | Grande adozione su app social e streaming |
+
+*(Esclusi Cina, Russia e mercati CJK/RTL per motivi di blocchi di rete, pagamenti o elevato effort iniziale rispetto al ritorno.)*
 
 ---
 
@@ -112,8 +124,8 @@
 - [ ] Aggiungere **importatore JSON `v2`** (personale e di stanza) per importare i dati di Claudio & Eusebia.
 
 ### Fase 2 — Lancio Pubblico & Acquisizione (100–1.000 coppie)
-- [ ] Filtro **`Solo sulle nostre piattaforme streaming`** (`with_watch_providers`).
-- [ ] Localizzazione **IT + EN** (`i18n`) e regione streaming configurabile.
+- [ ] Filtro **`Solo sulle nostre piattaforme streaming`** (`with_watch_providers`) con regione selezionabile (`IT`, `US`, `GB`, `ES`, `FR`, `DE`, `BR`, `IN`).
+- [ ] Localizzazione **5 lingue** (`en-US`, `es-ES`, `fr-FR`, `it-IT`, `de-DE`) + opzionale `pt-BR` con fallback `→ en-US`.
 - [ ] Rate limiting sul proxy `api/tmdb.js` (Upstash Redis free) + cache CDN differenziata.
 - [ ] Pagine **Privacy Policy / Termini** + pulsante **Elimina account e stanza**.
 - [ ] Condivisione esterna card **«È un Match!»** / **«Top del mese»**.
