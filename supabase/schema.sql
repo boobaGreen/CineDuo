@@ -91,13 +91,52 @@ alter table public.room_swipes enable row level security;
 
 -- Policy rooms
 create policy "rooms_select_member" on public.rooms
-  for select using (public.is_room_member(id));
+  for select using (auth.uid() = created_by or public.is_room_member(id));
 create policy "rooms_insert_auth" on public.rooms
   for insert with check (auth.uid() = created_by);
 create policy "rooms_update_owner" on public.rooms
   for update using (auth.uid() = created_by);
 create policy "rooms_delete_owner" on public.rooms
   for delete using (auth.uid() = created_by);
+
+-- RPC sicura: permette di entrare in una stanza conoscendo SOLO il codice invito esatto
+-- (senza rendere pubblica l'intera lista delle stanze!)
+create or replace function public.join_room_by_code(
+  p_invite_code text,
+  p_display_name text
+)
+returns public.rooms
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_room public.rooms;
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception 'Authentication required';
+  end if;
+
+  select * into v_room
+  from public.rooms
+  where upper(invite_code) = upper(trim(p_invite_code))
+  limit 1;
+
+  if v_room.id is null then
+    raise exception 'Invite code not found';
+  end if;
+
+  insert into public.room_members (room_id, user_id, display_name, color, role)
+  values (v_room.id, v_uid, trim(p_display_name), 'orange', 'member')
+  on conflict (room_id, user_id) do update
+    set display_name = excluded.display_name;
+
+  return v_room;
+end;
+$$;
+
+grant execute on function public.join_room_by_code(text, text) to authenticated;
 
 -- Policy room_members
 create policy "members_select_same_room" on public.room_members
@@ -133,3 +172,4 @@ create policy "room_swipes_member_all" on public.room_swipes
 alter publication supabase_realtime add table public.room_items;
 alter publication supabase_realtime add table public.room_swipes;
 alter publication supabase_realtime add table public.user_movies;
+alter publication supabase_realtime add table public.room_members;

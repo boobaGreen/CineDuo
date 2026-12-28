@@ -118,24 +118,13 @@ export async function joinRoomByCode({ inviteCode, displayName }) {
     return session;
   }
 
-  const { data: room, error: roomErr } = await supabase
-    .from('rooms')
-    .select('*')
-    .eq('invite_code', cleanCode)
-    .single();
-  if (roomErr || !room) throw new Error('Codice invito non trovato.');
-
-  const { error: memErr } = await supabase.from('room_members').upsert(
-    {
-      room_id: room.id,
-      user_id: userId,
-      display_name: displayName,
-      color: 'orange',
-      role: 'member',
-    },
-    { onConflict: 'room_id,user_id' }
-  );
-  if (memErr) throw memErr;
+  const { data: room, error: joinErr } = await supabase.rpc('join_room_by_code', {
+    p_invite_code: cleanCode,
+    p_display_name: displayName,
+  });
+  if (joinErr || !room) {
+    throw new Error('Codice invito non trovato.');
+  }
 
   const { data: members } = await supabase
     .from('room_members')
