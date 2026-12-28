@@ -1710,7 +1710,7 @@ export default function App() {
 
         {activeTab === 'diary' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap gap-1.5">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
               {[
                 { id: 'all', label: 'All' },
                 { id: 'both', label: `🟢 ${t(lang, 'statBoth')}` },
@@ -1721,7 +1721,7 @@ export default function App() {
                   key={f.id}
                   type="button"
                   onClick={() => setDiaryFilter(f.id)}
-                  className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                  className={`cursor-pointer whitespace-nowrap rounded-xl border px-3 py-2 text-center text-xs font-semibold transition sm:rounded-full sm:px-3.5 sm:py-1.5 ${
                     diaryFilter === f.id
                       ? 'border-amber-400/60 bg-amber-400/15 text-amber-200'
                       : 'border-white/10 bg-[#141722] text-zinc-300 hover:bg-white/[0.06]'
