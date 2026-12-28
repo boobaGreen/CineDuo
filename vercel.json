@@ -1,5 +1,4 @@
 {
-  "cleanUrls": true,
   "trailingSlash": false,
   "crons": [
     {
@@ -9,7 +8,7 @@
   ],
   "rewrites": [
     {
-      "source": "/join/:code",
+      "source": "/((?!api/|assets/|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]
