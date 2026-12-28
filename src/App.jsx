@@ -760,10 +760,10 @@ export default function App() {
   if (!session) {
     return (
       <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#0b0c10]">
-        <div className="pointer-events-none fixed -right-32 -top-40 h-[440px] w-[440px] rounded-full bg-amber-400/20 blur-[130px]" />
-        <div className="pointer-events-none fixed -bottom-44 -left-36 h-[480px] w-[480px] rounded-full bg-sky-600/20 blur-[130px]" />
+        <div className="animate-glow-drift pointer-events-none fixed -right-32 -top-40 h-[460px] w-[460px] rounded-full bg-amber-400/20 blur-[135px]" />
+        <div className="animate-glow-drift pointer-events-none fixed -bottom-44 -left-36 h-[500px] w-[500px] rounded-full bg-sky-600/20 blur-[140px]" />
 
-        <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
+        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 md:px-6">
           <button
             type="button"
             onClick={() => {
@@ -794,33 +794,33 @@ export default function App() {
           </select>
         </header>
 
-        <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-8">
+        <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 py-8 md:px-6 md:py-12">
           {view === 'landing' && (
-            <div className="animate-fade-in-up w-full space-y-20 py-2">
+            <div className="animate-fade-in-up w-full space-y-24 py-2">
               {/* Hero: outcome-driven copy + visual product mockup */}
-              <div className="grid w-full gap-12 md:grid-cols-[1.15fr_1fr] md:items-center">
+              <div className="grid w-full gap-12 md:grid-cols-[1.15fr_1fr] md:items-center lg:gap-16">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300 shadow-[0_0_24px_rgba(245,184,65,0.12)]">
                     <Heart className="h-3 w-3 fill-amber-300" /> {t(lang, 'heroBadge')}
                   </span>
-                  <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-[52px]">
+                  <h1 className="mt-5 text-balance font-display text-[36px] font-extrabold leading-[1.05] tracking-[-0.03em] text-white sm:text-[50px] lg:text-[56px]">
                     {t(lang, 'heroTitle')}{' '}
                     <span className="block bg-gradient-to-r from-amber-300 via-amber-200 to-orange-300 bg-clip-text text-transparent">
                       {t(lang, 'heroTitleAccent')}.
                     </span>
                   </h1>
-                  <p className="mt-5 max-w-lg text-base leading-relaxed text-zinc-400 sm:text-[17px]">
+                  <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-zinc-400 sm:text-[17px]">
                     {t(lang, 'heroDesc')}
                   </p>
 
-                  <div className="mt-8 flex flex-wrap gap-3">
+                  <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     <button
                       type="button"
                       onClick={() => {
                         setView('create');
                         setError('');
                       }}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_12px_35px_rgba(245,184,65,0.28)] transition hover:brightness-105 active:scale-[0.98] sm:w-auto"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 px-7 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_14px_38px_rgba(245,184,65,0.3)] transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 sm:w-auto"
                     >
                       <span>{t(lang, 'createRoom')}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -831,99 +831,117 @@ export default function App() {
                         setView('join');
                         setError('');
                       }}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-white/[0.12] sm:w-auto"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.12] sm:w-auto"
                     >
                       <KeyRound className="h-4 w-4" />
                       <span>{t(lang, 'haveInvite')}</span>
                     </button>
                   </div>
-                  <p className="mt-3.5 text-xs font-medium text-zinc-500">{t(lang, 'ctaNote')}</p>
+                  <p className="mt-4 text-xs font-medium tracking-wide text-zinc-500">
+                    {t(lang, 'ctaNote')}
+                  </p>
                 </div>
 
                 {/* Live mini-UI preview mockup ("Show, don't just tell") */}
-                <div className="relative mx-auto w-full max-w-[390px]">
-                  <div className="pointer-events-none absolute -inset-4 rounded-[36px] bg-gradient-to-tr from-amber-400/15 via-transparent to-sky-500/15 blur-2xl" />
-                  <div className="relative space-y-3 rounded-[28px] border border-white/15 bg-[#121520]/95 p-4 shadow-[0_28px_70px_rgba(0,0,0,0.65)] backdrop-blur-xl">
+                <div className="animate-float-slow relative mx-auto w-full max-w-[400px]">
+                  <div className="pointer-events-none absolute -inset-5 rounded-[40px] bg-gradient-to-tr from-amber-400/20 via-transparent to-sky-500/20 blur-3xl" />
+                  <div className="relative space-y-3 rounded-[28px] border border-white/15 bg-[#121520]/95 p-4 shadow-[0_30px_80px_rgba(0,0,0,0.72)] ring-1 ring-inset ring-white/[0.06] backdrop-blur-xl sm:p-5">
                     {/* Mock room topbar */}
-                    <div className="flex items-center justify-between border-b border-white/[0.07] pb-3">
+                    <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-400 text-zinc-950">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-950 shadow">
                           <Film className="h-3.5 w-3.5" />
                         </span>
-                        <span className="font-display text-xs font-bold text-white">
-                          Alex &amp; Sam
-                        </span>
+                        <div className="leading-tight">
+                          <div className="font-display text-xs font-bold text-white">
+                            Alex &amp; Sam
+                          </div>
+                          <div className="text-[9px] text-zinc-500">CineDuo room</div>
+                        </div>
                       </div>
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
                         Sam online
                       </span>
                     </div>
 
                     {/* Mock match banner */}
-                    <div className="flex items-center justify-between rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-400/15 to-amber-500/5 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-400/18 to-amber-500/5 px-3.5 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <span className="text-xl">🎈</span>
                         <div className="leading-tight">
                           <div className="text-[11px] font-bold text-amber-200">
                             {lang === 'it' ? 'È un Match per stasera!' : 'Tonight’s Match!'}
                           </div>
-                          <div className="text-[10px] text-amber-100/70">
+                          <div className="text-[10px] text-amber-100/75">
                             Past Lives · 2023 · MUBI
                           </div>
                         </div>
                       </div>
-                      <span className="rounded-lg bg-amber-400 px-2 py-1 text-[10px] font-extrabold text-zinc-950">
+                      <span className="rounded-lg bg-amber-400 px-2.5 py-1 text-[9px] font-extrabold tracking-wide text-zinc-950 shadow">
                         PLAY
                       </span>
                     </div>
 
-                    {/* Mock poster cards with cross-status */}
-                    <div className="grid grid-cols-3 gap-2">
+                    {/* Mock poster cards with authentic cinema styling & cross-status */}
+                    <div className="grid grid-cols-3 gap-2.5">
                       {[
                         {
                           title: 'Parasite',
+                          score: '8.5',
                           badge: lang === 'it' ? 'Entrambi' : 'Both',
-                          bg: 'from-emerald-900/80 to-zinc-900',
-                          pill: 'bg-emerald-500/90 text-emerald-50',
+                          bg: 'from-emerald-800/80 via-emerald-950/85 to-[#0b0d13]',
+                          pill: 'bg-emerald-500/95 text-emerald-50',
                         },
                         {
-                          title: 'Dune: Part Two',
+                          title: 'Dune 2',
+                          score: '8.3',
                           badge: lang === 'it' ? 'Solo Alex' : 'Only Alex',
-                          bg: 'from-sky-900/80 to-zinc-900',
-                          pill: 'bg-sky-600/90 text-sky-50',
+                          bg: 'from-amber-700/75 via-stone-900/85 to-[#0b0d13]',
+                          pill: 'bg-sky-600/95 text-sky-50',
                         },
                         {
                           title: 'La La Land',
+                          score: '8.0',
                           badge: lang === 'it' ? 'Nuovo' : 'New',
-                          bg: 'from-amber-900/70 to-zinc-900',
-                          pill: 'bg-zinc-900/90 text-zinc-100',
+                          bg: 'from-indigo-700/80 via-slate-900/85 to-[#0b0d13]',
+                          pill: 'bg-zinc-900/95 text-zinc-100 ring-1 ring-white/20',
                         },
                       ].map((card) => (
                         <div
                           key={card.title}
-                          className={`flex aspect-[2/3] flex-col justify-between rounded-xl border border-white/10 bg-gradient-to-b p-2 ${card.bg}`}
+                          className={`group relative flex aspect-[2/3] flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br p-2 transition duration-300 hover:-translate-y-0.5 hover:border-white/25 ${card.bg}`}
                         >
-                          <span className="self-start rounded-md bg-black/40 px-1.5 py-0.5 text-[8px] font-semibold text-zinc-200">
-                            {card.title}
+                          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(255,255,255,0.16),transparent_55%)]" />
+                          <span className="relative self-end rounded bg-black/45 px-1 py-0.5 text-[8px] font-bold text-amber-300 backdrop-blur">
+                            ★ {card.score}
                           </span>
-                          <span className={`self-start rounded-full px-1.5 py-0.5 text-[8px] font-bold ${card.pill}`}>
-                            {card.badge}
-                          </span>
+                          <div className="relative space-y-1">
+                            <div className="truncate font-display text-[10px] font-bold text-white drop-shadow">
+                              {card.title}
+                            </div>
+                            <span className={`inline-block rounded-full px-1.5 py-0.5 text-[8px] font-bold shadow ${card.pill}`}>
+                              {card.badge}
+                            </span>
+                          </div>
                         </div>
                       ))}
                     </div>
 
                     {/* Mock dual ratings & providers */}
-                    <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-[10px]">
-                      <div className="flex items-center gap-2 font-semibold text-zinc-300">
+                    <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[10px]">
+                      <div className="flex items-center gap-2 font-semibold">
                         <span className="text-sky-300">Alex ★ 5.0</span>
                         <span className="text-zinc-600">·</span>
                         <span className="text-orange-300">Sam ★ 4.5</span>
                       </div>
-                      <div className="flex gap-1 text-[9px] font-semibold text-zinc-400">
-                        <span className="rounded bg-white/[0.06] px-1.5 py-0.5">Netflix</span>
-                        <span className="rounded bg-white/[0.06] px-1.5 py-0.5">Prime</span>
+                      <div className="flex gap-1 text-[9px] font-semibold text-zinc-300">
+                        <span className="rounded-md border border-white/10 bg-white/[0.05] px-1.5 py-0.5">
+                          Netflix
+                        </span>
+                        <span className="rounded-md border border-white/10 bg-white/[0.05] px-1.5 py-0.5">
+                          Prime
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -931,11 +949,11 @@ export default function App() {
               </div>
 
               {/* 3-step How It Works */}
-              <section className="space-y-6">
-                <h2 className="text-center font-display text-2xl font-bold text-white sm:text-3xl">
+              <section className="space-y-8">
+                <h2 className="text-balance text-center font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
                   {t(lang, 'howTitle')}
                 </h2>
-                <div className="grid gap-3.5 md:grid-cols-3">
+                <div className="grid gap-4 md:grid-cols-3">
                   {[
                     { n: '01', title: t(lang, 'step1Title'), desc: t(lang, 'step1Desc') },
                     { n: '02', title: t(lang, 'step2Title'), desc: t(lang, 'step2Desc') },
@@ -943,49 +961,51 @@ export default function App() {
                   ].map((s) => (
                     <div
                       key={s.n}
-                      className="rounded-2xl border border-white/[0.08] bg-[#141722]/70 p-5"
+                      className="rounded-2xl border border-white/[0.08] bg-[#141722]/75 p-6 transition hover:-translate-y-0.5 hover:border-amber-400/25"
                     >
-                      <span className="font-mono text-xs font-bold text-amber-300">{s.n}</span>
-                      <h3 className="mt-2 font-display text-base font-bold text-white">{s.title}</h3>
-                      <p className="mt-1 text-xs leading-relaxed text-zinc-400">{s.desc}</p>
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-400/10 font-mono text-xs font-bold text-amber-300">
+                        {s.n}
+                      </span>
+                      <h3 className="mt-4 font-display text-base font-bold text-white">{s.title}</h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{s.desc}</p>
                     </div>
                   ))}
                 </div>
               </section>
 
               {/* Complete feature showcase */}
-              <section className="space-y-6">
+              <section className="space-y-8">
                 <div className="text-center">
-                  <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+                  <h2 className="text-balance font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
                     {t(lang, 'showcaseTitle')}
                   </h2>
-                  <p className="mx-auto mt-2 max-w-2xl text-sm text-zinc-400">
+                  <p className="mx-auto mt-2.5 max-w-2xl text-sm leading-relaxed text-zinc-400 sm:text-[15px]">
                     {t(lang, 'showcaseSubtitle')}
                   </p>
                 </div>
 
-                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {[
-                    { icon: Bookmark, title: t(lang, 's1Title'), desc: t(lang, 's1Desc'), tone: 'bg-amber-400/15 text-amber-300' },
-                    { icon: Eye, title: t(lang, 's2Title'), desc: t(lang, 's2Desc'), tone: 'bg-emerald-500/15 text-emerald-300' },
-                    { icon: Dices, title: t(lang, 's3Title'), desc: t(lang, 's3Desc'), tone: 'bg-pink-500/15 text-pink-300' },
-                    { icon: Tv, title: t(lang, 's4Title'), desc: t(lang, 's4Desc'), tone: 'bg-sky-500/15 text-sky-300' },
-                    { icon: BookOpen, title: t(lang, 's5Title'), desc: t(lang, 's5Desc'), tone: 'bg-purple-500/15 text-purple-300' },
-                    { icon: Users, title: t(lang, 's6Title'), desc: t(lang, 's6Desc'), tone: 'bg-orange-500/15 text-orange-300' },
+                    { icon: Bookmark, title: t(lang, 's1Title'), desc: t(lang, 's1Desc'), tone: 'bg-amber-400/15 text-amber-300 border-amber-400/20' },
+                    { icon: Eye, title: t(lang, 's2Title'), desc: t(lang, 's2Desc'), tone: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/20' },
+                    { icon: Dices, title: t(lang, 's3Title'), desc: t(lang, 's3Desc'), tone: 'bg-pink-500/15 text-pink-300 border-pink-400/20' },
+                    { icon: Tv, title: t(lang, 's4Title'), desc: t(lang, 's4Desc'), tone: 'bg-sky-500/15 text-sky-300 border-sky-400/20' },
+                    { icon: BookOpen, title: t(lang, 's5Title'), desc: t(lang, 's5Desc'), tone: 'bg-purple-500/15 text-purple-300 border-purple-400/20' },
+                    { icon: Users, title: t(lang, 's6Title'), desc: t(lang, 's6Desc'), tone: 'bg-orange-500/15 text-orange-300 border-orange-400/20' },
                   ].map((item) => {
                     const Icon = item.icon;
                     return (
                       <div
                         key={item.title}
-                        className="rounded-2xl border border-white/[0.08] bg-[#141722]/75 p-5 transition hover:border-white/20"
+                        className="group rounded-2xl border border-white/[0.08] bg-[#141722]/80 p-6 transition hover:-translate-y-0.5 hover:border-white/20 hover:bg-[#171b28]"
                       >
-                        <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${item.tone}`}>
+                        <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${item.tone}`}>
                           <Icon className="h-5 w-5" />
                         </span>
-                        <h3 className="mt-3.5 font-display text-sm font-bold text-white">
+                        <h3 className="mt-4 font-display text-[15px] font-bold text-white">
                           {item.title}
                         </h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                        <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
                           {item.desc}
                         </p>
                       </div>
@@ -995,27 +1015,28 @@ export default function App() {
               </section>
 
               {/* Closing CTA */}
-              <section className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-400/12 via-[#141722] to-[#0f1119] p-8 text-center sm:p-10">
-                <h2 className="font-display text-2xl font-extrabold text-white sm:text-3xl">
+              <section className="relative overflow-hidden rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-400/14 via-[#141722] to-[#0f1119] p-8 text-center sm:p-12">
+                <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-amber-400/15 blur-3xl" />
+                <h2 className="relative text-balance font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                   {t(lang, 'closingTitle')}
                 </h2>
-                <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
+                <p className="relative mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-zinc-400 sm:text-[15px]">
                   {t(lang, 'closingDesc')}
                 </p>
-                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <div className="relative mt-7 flex flex-wrap justify-center gap-3">
                   <button
                     type="button"
                     onClick={() => {
                       setView('create');
                       setError('');
                     }}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-lg shadow-amber-500/25 transition hover:brightness-105 active:scale-[0.98]"
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 px-7 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_14px_38px_rgba(245,184,65,0.28)] transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 sm:w-auto"
                   >
                     <span>{t(lang, 'createRoom')}</span>
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
-                <p className="mt-3 text-[11px] text-zinc-500">{t(lang, 'ctaNote')}</p>
+                <p className="relative mt-3.5 text-xs text-zinc-500">{t(lang, 'ctaNote')}</p>
               </section>
             </div>
           )}
