@@ -122,7 +122,9 @@ export default function App() {
   const [userMovies, setUserMovies] = useState([]);
   const [swipes, setSwipes] = useState([]);
   const [members, setMembers] = useState([]);
+  const [onlineUserIds, setOnlineUserIds] = useState([]);
   const [dataLoaded, setDataLoaded] = useState(false);
+  const knownMemberIdsRef = useRef(null);
 
   // Navigazione workspace
   const [activeTab, setActiveTab] = useState('home');
@@ -197,22 +199,37 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [detailItem, legalOpen, matchOpen, pickerOpen, settingsOpen, inviteOpen]);
 
-  // Sottoscrive ai dati della stanza attiva
+  // Sottoscrive ai dati della stanza attiva + Presence online
   useEffect(() => {
     if (!session?.room?.id) return;
     recsHydratedRef.current = false;
+    knownMemberIdsRef.current = null;
     setDataLoaded(false);
+    setOnlineUserIds([]);
     return subscribeRoomData(
       session.room.id,
       (data) => {
         setRoomItems(data.roomItems || []);
         setUserMovies(data.userMovies || []);
         setSwipes(data.swipes || []);
-        if (data.members?.length) setMembers(data.members);
-        else setMembers(session.members || []);
+        const nextMembers = data.members?.length ? data.members : session.members || [];
+        if (knownMemberIdsRef.current !== null) {
+          nextMembers.forEach((m) => {
+            if (
+              m.user_id !== session.user.id &&
+              !knownMemberIdsRef.current.has(m.user_id)
+            ) {
+              showToast(`🎉 ${m.display_name} è entrato nella stanza!`);
+            }
+          });
+        }
+        knownMemberIdsRef.current = new Set(nextMembers.map((m) => m.user_id));
+        setMembers(nextMembers);
         setDataLoaded(true);
       },
-      setSyncStatus
+      setSyncStatus,
+      session.user,
+      setOnlineUserIds
     );
   }, [session?.room?.id]);
 
@@ -230,6 +247,8 @@ export default function App() {
     () => members.find((m) => m.user_id !== session?.user?.id) || null,
     [members, session?.user?.id]
   );
+
+  const isPartnerOnline = Boolean(partner && onlineUserIds.includes(partner.user_id));
 
   const partnerMoviesMap = useMemo(() => {
     const map = new Map();
@@ -1065,10 +1084,18 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setInviteOpen(true)}
-                title={t(lang, 'inviteCode')}
+                title={
+                  isPartnerOnline
+                    ? `${partner?.display_name || 'Partner'} online`
+                    : `${partner?.display_name || 'Partner'} offline`
+                }
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-zinc-300 hover:bg-white/[0.08] hover:text-white"
               >
-                <Users className="h-3.5 w-3.5 text-emerald-300" />
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isPartnerOnline ? 'animate-pulse bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-zinc-500'
+                  }`}
+                />
                 <span className="hidden sm:inline">
                   {session.user.display_name} & {partner?.display_name || 'Partner'}
                 </span>

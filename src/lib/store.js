@@ -144,13 +144,14 @@ export async function joinRoomByCode({ inviteCode, displayName }) {
 /**
  * Carica e sottoscrive in tempo reale tutti i dati della stanza + user_movies dei membri.
  */
-export function subscribeRoomData(roomId, onData, onStatus) {
+export function subscribeRoomData(roomId, onData, onStatus, currentUser, onPresence) {
   if (!hasSupabaseConfig || !supabase || !roomId || String(roomId).startsWith('local-')) {
     onData({
       roomItems: loadLocalJson(ROOM_ITEMS_KEY, []),
       userMovies: loadLocalJson(USER_MOVIES_KEY, []),
       swipes: loadLocalJson(SWIPES_KEY, []),
     });
+    onPresence?.([]);
     onStatus({ mode: 'local', label: 'Demo locale' });
     return () => {};
   }
@@ -182,12 +183,32 @@ export function subscribeRoomData(roomId, onData, onStatus) {
   refresh();
 
   const ch = supabase
-    .channel(`cineduo-room-${roomId}`)
+    .channel(`cineduo-room-${roomId}`, {
+      config: { presence: { key: currentUser?.id || 'anon' } },
+    })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'room_items', filter: `room_id=eq.${roomId}` }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'room_swipes', filter: `room_id=eq.${roomId}` }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'user_movies' }, refresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members', filter: `room_id=eq.${roomId}` }, refresh)
-    .subscribe();
+    .on('presence', { event: 'sync' }, () => {
+      if (cancelled || !onPresence) return;
+      const state = ch.presenceState();
+      const ids = Object.keys(state || {});
+      onPresence(ids);
+    })
+    .subscribe(async (status) => {
+      if (status === 'SUBSCRIBED' && currentUser?.id) {
+        try {
+          await ch.track({
+            user_id: currentUser.id,
+            display_name: currentUser.display_name || '',
+            online_at: new Date().toISOString(),
+          });
+        } catch {
+          // Presence opzionale: ignora eventuali errori transitori
+        }
+      }
+    });
 
   return () => {
     cancelled = true;
