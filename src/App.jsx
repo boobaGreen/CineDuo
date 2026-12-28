@@ -796,28 +796,31 @@ export default function App() {
 
         <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-8">
           {view === 'landing' && (
-            <div className="animate-fade-in-up w-full space-y-14">
-              <div className="grid w-full gap-10 md:grid-cols-[1.2fr_1fr] md:items-center">
+            <div className="animate-fade-in-up w-full space-y-20 py-2">
+              {/* Hero: outcome-driven copy + visual product mockup */}
+              <div className="grid w-full gap-12 md:grid-cols-[1.15fr_1fr] md:items-center">
                 <div>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
                     <Heart className="h-3 w-3 fill-amber-300" /> {t(lang, 'heroBadge')}
                   </span>
-                  <h1 className="mt-4 font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl">
+                  <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-[52px]">
                     {t(lang, 'heroTitle')}{' '}
-                    <span className="text-amber-300">{t(lang, 'heroTitleAccent')}</span>.
+                    <span className="block bg-gradient-to-r from-amber-300 via-amber-200 to-orange-300 bg-clip-text text-transparent">
+                      {t(lang, 'heroTitleAccent')}.
+                    </span>
                   </h1>
-                  <p className="mt-4 max-w-xl text-base leading-relaxed text-zinc-400">
+                  <p className="mt-5 max-w-lg text-base leading-relaxed text-zinc-400 sm:text-[17px]">
                     {t(lang, 'heroDesc')}
                   </p>
 
-                  <div className="mt-7 flex flex-wrap gap-3">
+                  <div className="mt-8 flex flex-wrap gap-3">
                     <button
                       type="button"
                       onClick={() => {
                         setView('create');
                         setError('');
                       }}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-lg shadow-amber-500/25 transition hover:brightness-105 active:scale-95"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-[0_12px_35px_rgba(245,184,65,0.28)] transition hover:brightness-105 active:scale-[0.98] sm:w-auto"
                     >
                       <span>{t(lang, 'createRoom')}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -828,39 +831,127 @@ export default function App() {
                         setView('join');
                         setError('');
                       }}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-white/[0.12]"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-white/[0.12] sm:w-auto"
                     >
                       <KeyRound className="h-4 w-4" />
                       <span>{t(lang, 'haveInvite')}</span>
                     </button>
                   </div>
-                  <p className="mt-3 text-xs text-zinc-500">{t(lang, 'ctaNote')}</p>
+                  <p className="mt-3.5 text-xs font-medium text-zinc-500">{t(lang, 'ctaNote')}</p>
                 </div>
 
-                <div className="grid gap-3">
-                  {[
-                    { icon: Sparkles, title: t(lang, 'feat1Title'), desc: t(lang, 'feat1Desc') },
-                    { icon: Heart, title: t(lang, 'feat2Title'), desc: t(lang, 'feat2Desc') },
-                    { icon: Users, title: t(lang, 'feat3Title'), desc: t(lang, 'feat3Desc') },
-                  ].map((f) => {
-                    const Icon = f.icon;
-                    return (
-                      <div
-                        key={f.title}
-                        className="flex gap-3.5 rounded-2xl border border-white/[0.08] bg-[#141722]/90 p-4"
-                      >
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
-                          <Icon className="h-5 w-5" />
+                {/* Live mini-UI preview mockup ("Show, don't just tell") */}
+                <div className="relative mx-auto w-full max-w-[390px]">
+                  <div className="pointer-events-none absolute -inset-4 rounded-[36px] bg-gradient-to-tr from-amber-400/15 via-transparent to-sky-500/15 blur-2xl" />
+                  <div className="relative space-y-3 rounded-[28px] border border-white/15 bg-[#121520]/95 p-4 shadow-[0_28px_70px_rgba(0,0,0,0.65)] backdrop-blur-xl">
+                    {/* Mock room topbar */}
+                    <div className="flex items-center justify-between border-b border-white/[0.07] pb-3">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-400 text-zinc-950">
+                          <Film className="h-3.5 w-3.5" />
                         </span>
-                        <div>
-                          <h2 className="font-display text-sm font-bold text-white">{f.title}</h2>
-                          <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">{f.desc}</p>
+                        <span className="font-display text-xs font-bold text-white">
+                          Alex &amp; Sam
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                        Sam online
+                      </span>
+                    </div>
+
+                    {/* Mock match banner */}
+                    <div className="flex items-center justify-between rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-400/15 to-amber-500/5 px-3.5 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xl">🎈</span>
+                        <div className="leading-tight">
+                          <div className="text-[11px] font-bold text-amber-200">
+                            {lang === 'it' ? 'È un Match per stasera!' : 'Tonight’s Match!'}
+                          </div>
+                          <div className="text-[10px] text-amber-100/70">
+                            Past Lives · 2023 · MUBI
+                          </div>
                         </div>
                       </div>
-                    );
-                  })}
+                      <span className="rounded-lg bg-amber-400 px-2 py-1 text-[10px] font-extrabold text-zinc-950">
+                        PLAY
+                      </span>
+                    </div>
+
+                    {/* Mock poster cards with cross-status */}
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        {
+                          title: 'Parasite',
+                          badge: lang === 'it' ? 'Entrambi' : 'Both',
+                          bg: 'from-emerald-900/80 to-zinc-900',
+                          pill: 'bg-emerald-500/90 text-emerald-50',
+                        },
+                        {
+                          title: 'Dune: Part Two',
+                          badge: lang === 'it' ? 'Solo Alex' : 'Only Alex',
+                          bg: 'from-sky-900/80 to-zinc-900',
+                          pill: 'bg-sky-600/90 text-sky-50',
+                        },
+                        {
+                          title: 'La La Land',
+                          badge: lang === 'it' ? 'Nuovo' : 'New',
+                          bg: 'from-amber-900/70 to-zinc-900',
+                          pill: 'bg-zinc-900/90 text-zinc-100',
+                        },
+                      ].map((card) => (
+                        <div
+                          key={card.title}
+                          className={`flex aspect-[2/3] flex-col justify-between rounded-xl border border-white/10 bg-gradient-to-b p-2 ${card.bg}`}
+                        >
+                          <span className="self-start rounded-md bg-black/40 px-1.5 py-0.5 text-[8px] font-semibold text-zinc-200">
+                            {card.title}
+                          </span>
+                          <span className={`self-start rounded-full px-1.5 py-0.5 text-[8px] font-bold ${card.pill}`}>
+                            {card.badge}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Mock dual ratings & providers */}
+                    <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-[10px]">
+                      <div className="flex items-center gap-2 font-semibold text-zinc-300">
+                        <span className="text-sky-300">Alex ★ 5.0</span>
+                        <span className="text-zinc-600">·</span>
+                        <span className="text-orange-300">Sam ★ 4.5</span>
+                      </div>
+                      <div className="flex gap-1 text-[9px] font-semibold text-zinc-400">
+                        <span className="rounded bg-white/[0.06] px-1.5 py-0.5">Netflix</span>
+                        <span className="rounded bg-white/[0.06] px-1.5 py-0.5">Prime</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
+
+              {/* 3-step How It Works */}
+              <section className="space-y-6">
+                <h2 className="text-center font-display text-2xl font-bold text-white sm:text-3xl">
+                  {t(lang, 'howTitle')}
+                </h2>
+                <div className="grid gap-3.5 md:grid-cols-3">
+                  {[
+                    { n: '01', title: t(lang, 'step1Title'), desc: t(lang, 'step1Desc') },
+                    { n: '02', title: t(lang, 'step2Title'), desc: t(lang, 'step2Desc') },
+                    { n: '03', title: t(lang, 'step3Title'), desc: t(lang, 'step3Desc') },
+                  ].map((s) => (
+                    <div
+                      key={s.n}
+                      className="rounded-2xl border border-white/[0.08] bg-[#141722]/70 p-5"
+                    >
+                      <span className="font-mono text-xs font-bold text-amber-300">{s.n}</span>
+                      <h3 className="mt-2 font-display text-base font-bold text-white">{s.title}</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-zinc-400">{s.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
 
               {/* Complete feature showcase */}
               <section className="space-y-6">
@@ -901,6 +992,30 @@ export default function App() {
                     );
                   })}
                 </div>
+              </section>
+
+              {/* Closing CTA */}
+              <section className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-400/12 via-[#141722] to-[#0f1119] p-8 text-center sm:p-10">
+                <h2 className="font-display text-2xl font-extrabold text-white sm:text-3xl">
+                  {t(lang, 'closingTitle')}
+                </h2>
+                <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
+                  {t(lang, 'closingDesc')}
+                </p>
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('create');
+                      setError('');
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-lg shadow-amber-500/25 transition hover:brightness-105 active:scale-[0.98]"
+                  >
+                    <span>{t(lang, 'createRoom')}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="mt-3 text-[11px] text-zinc-500">{t(lang, 'ctaNote')}</p>
               </section>
             </div>
           )}
