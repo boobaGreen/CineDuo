@@ -3,7 +3,14 @@ import { SEED_CATALOG } from '../data/seed.js';
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 const KEY_STORAGE = 'cinematch_tmdb_key';
 
-let proxyAvailable = null; // null = non ancora testato
+let proxyAvailable = null;
+let currentLang = 'en-US';
+let currentRegion = 'US';
+
+export function configureTmdb({ language, region } = {}) {
+  if (language) currentLang = language;
+  if (region) currentRegion = region;
+}
 
 export function getApiKey() {
   const stored = (localStorage.getItem(KEY_STORAGE) || '').trim();
@@ -82,15 +89,18 @@ function normalize(raw, forcedType) {
  */
 async function tmdbFetch(path, params = {}) {
   const localKey = getApiKey();
+  const lang = params.language || currentLang || 'en-US';
 
-  // 1) Se non abbiamo una chiave locale esplicita (o in produzione Vercel), prova il proxy
+  // 1) Proxy serverless Vercel `/api/tmdb`
   if (proxyAvailable !== false && !localKey) {
     try {
       const proxyUrl = new URL('/api/tmdb', window.location.origin);
       proxyUrl.searchParams.set('path', path);
-      proxyUrl.searchParams.set('language', 'it-IT');
+      proxyUrl.searchParams.set('language', lang);
       Object.entries(params).forEach(([k, v]) => {
-        if (v !== undefined && v !== null && v !== '') proxyUrl.searchParams.set(k, String(v));
+        if (k !== 'language' && v !== undefined && v !== null && v !== '') {
+          proxyUrl.searchParams.set(k, String(v));
+        }
       });
       const res = await fetch(proxyUrl.toString());
       if (res.ok) {
@@ -105,20 +115,22 @@ async function tmdbFetch(path, params = {}) {
     }
   }
 
-  // 2) Chiave client (localStorage o VITE_TMDB_API_KEY)
+  // 2) Chiave locale / VITE_TMDB_API_KEY
   if (localKey) {
     const url = new URL(`https://api.themoviedb.org/3${path}`);
     url.searchParams.set('api_key', localKey);
-    url.searchParams.set('language', 'it-IT');
+    url.searchParams.set('language', lang);
     Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
+      if (k !== 'language' && v !== undefined && v !== null && v !== '') {
+        url.searchParams.set(k, String(v));
+      }
     });
     const res = await fetch(url.toString());
     if (!res.ok) throw new Error(`TMDB_HTTP_${res.status}`);
     return { data: await res.json(), mode: 'direct' };
   }
 
-  return null; // segnala uso catalogo locale
+  return null;
 }
 
 export async function getTrending(page = 1) {
@@ -346,14 +358,14 @@ export async function getExtras(mediaType, tmdbId) {
     tmdbFetch(`/${mediaType}/${tmdbId}/videos`).catch(() => null),
   ]);
 
-  const it = provRes?.data?.results?.IT || null;
-  const flatrate = (it?.flatrate || []).slice(0, 5).map((p) => ({
+  const regionData = provRes?.data?.results?.[currentRegion] || provRes?.data?.results?.US || null;
+  const flatrate = (regionData?.flatrate || []).slice(0, 5).map((p) => ({
     id: p.provider_id,
     name: p.provider_name,
     logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : null,
   }));
   const rent = flatrate.length === 0
-    ? (it?.rent || []).slice(0, 4).map((p) => ({
+    ? (regionData?.rent || []).slice(0, 4).map((p) => ({
         id: p.provider_id,
         name: p.provider_name,
         logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : null,
@@ -367,7 +379,7 @@ export async function getExtras(mediaType, tmdbId) {
     null;
 
   let chosen = pickTrailer(vidRes?.data?.results);
-  if (!chosen && vidRes) {
+  if (!chosen && vidRes && currentLang !== 'en-US') {
     const enRes = await tmdbFetch(`/${mediaType}/${tmdbId}/videos`, { language: 'en-US' }).catch(() => null);
     chosen = pickTrailer(enRes?.data?.results);
   }
@@ -376,7 +388,7 @@ export async function getExtras(mediaType, tmdbId) {
   return {
     providers: flatrate,
     rentProviders: rent,
-    providersLink: it?.link || null,
+    providersLink: regionData?.link || null,
     trailerKey,
   };
 }
