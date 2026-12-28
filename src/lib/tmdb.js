@@ -265,9 +265,22 @@ export async function searchMulti(query, page = 1) {
   };
 }
 
+/**
+ * Piattaforme streaming principali (ID standard TMDB).
+ */
+export const STREAMING_PROVIDERS = [
+  { id: 8, name: 'Netflix' },
+  { id: 119, name: 'Prime Video' },
+  { id: 337, name: 'Disney+' },
+  { id: 350, name: 'Apple TV+' },
+  { id: 531, name: 'Paramount+' },
+  { id: 384, name: 'Max' },
+  { id: 11, name: 'MUBI' },
+];
+
 export async function discoverByMood(mood, opts = {}) {
-  const { page = 1, decade = 'all', sortBy = 'popularity.desc' } = opts;
-  const hasCustomFilter = decade !== 'all' || sortBy !== 'popularity.desc';
+  const { page = 1, decade = 'all', sortBy = 'popularity.desc', providerIds = [] } = opts;
+  const hasCustomFilter = decade !== 'all' || sortBy !== 'popularity.desc' || providerIds.length > 0;
 
   if (mood === 'trending' && !hasCustomFilter) return getTrending(page);
 
@@ -307,6 +320,12 @@ export async function discoverByMood(mood, opts = {}) {
     ...cfg.params,
   };
   if (sortBy !== 'popularity.desc') params.sort_by = sortBy;
+
+  if (providerIds.length > 0) {
+    params.with_watch_providers = providerIds.join('|');
+    params.watch_region = currentRegion || 'US';
+    params.with_watch_monetization_types = 'flatrate';
+  }
 
   if (decade !== 'all' && decadeRanges[decade]) {
     const r = decadeRanges[decade];

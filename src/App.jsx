@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Film,
   Heart,
@@ -14,9 +14,14 @@ import {
   Bookmark,
   BookOpen,
   Upload,
+  Download,
   X,
   Eye,
   Share2,
+  Dices,
+  RefreshCw,
+  Shield,
+  Tv,
 } from 'lucide-react';
 import {
   LANGUAGES,
@@ -28,7 +33,13 @@ import {
   saveRegion,
   t,
 } from './lib/i18n.js';
-import { configureTmdb, searchMulti, getTrending } from './lib/tmdb.js';
+import {
+  configureTmdb,
+  searchMulti,
+  discoverByMood,
+  getRecommendations,
+  STREAMING_PROVIDERS,
+} from './lib/tmdb.js';
 import {
   createRoom,
   joinRoomByCode,
@@ -37,15 +48,65 @@ import {
   subscribeRoomData,
   upsertRoomItem,
   upsertUserMovie,
+  upsertRoomSwipe,
+  deleteRoomSwipe,
+  clearRoomSwipesByMode,
   importV2Json,
   movieKey,
 } from './lib/store.js';
+import { storageGet, storageSet } from './lib/safeStorage.js';
 import Poster from './components/Poster.jsx';
 import StarRating from './components/StarRating.jsx';
+import DetailModal from './components/DetailModal.jsx';
+import PickerModal from './components/PickerModal.jsx';
+import MatchModal from './components/MatchModal.jsx';
+
+const PROVIDERS_KEY = 'cineduo_provider_ids';
+
+const EXPLORE_MOODS = [
+  { id: 'trending', label: '🔥 Trending' },
+  { id: 'capolavori', label: '🏆 Top Rated' },
+  { id: 'leggero', label: '☀️ Light' },
+  { id: 'romantico', label: '💗 Romance' },
+  { id: 'thriller', label: '🕵️ Thriller' },
+  { id: 'mistero', label: '🔎 Mystery' },
+  { id: 'drammatico', label: '🎭 Drama' },
+  { id: 'corto', label: '⏱️ Under 1h40m' },
+  { id: 'scifi', label: '🚀 Sci-Fi' },
+  { id: 'animazione', label: '✨ Animation' },
+  { id: 'documentario', label: '🎞️ Documentary' },
+  { id: 'italiano', label: 'IT Italian' },
+  { id: 'francese', label: 'FR French' },
+  { id: 'asiatico', label: '🌏 Asian' },
+  { id: 'serie', label: '📺 TV Series' },
+];
+
+function loadProviderIds() {
+  try {
+    const raw = storageGet(PROVIDERS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((n) => Number.isFinite(Number(n))) : [];
+  } catch {
+    return [];
+  }
+}
+
+function downloadJson(filename, payload) {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 
 export default function App() {
   const [lang, setLang] = useState(() => detectInitialLang());
   const [region, setRegion] = useState(() => detectInitialRegion(detectInitialLang()));
+  const [providerIds, setProviderIds] = useState(() => loadProviderIds());
 
   const [session, setSession] = useState(() => loadLocalSession());
   const [view, setView] = useState('landing'); // 'landing' | 'create' | 'join'
@@ -59,31 +120,58 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState({ mode: 'local', label: 'Demo locale' });
   const [roomItems, setRoomItems] = useState([]);
   const [userMovies, setUserMovies] = useState([]);
+  const [swipes, setSwipes] = useState([]);
   const [members, setMembers] = useState([]);
+  const [dataLoaded, setDataLoaded] = useState(false);
 
   // Navigazione workspace
   const [activeTab, setActiveTab] = useState('home');
   const [query, setQuery] = useState('');
+  const [exploreMood, setExploreMood] = useState('trending');
   const [exploreItems, setExploreItems] = useState([]);
+  const [explorePage, setExplorePage] = useState(1);
+  const [exploreTotalPages, setExploreTotalPages] = useState(1);
   const [loadingExplore, setLoadingExplore] = useState(false);
+  const [diaryFilter, setDiaryFilter] = useState('all');
+
+  // Consigliati
+  const [recs, setRecs] = useState([]);
+  const [recsSeedTitles, setRecsSeedTitles] = useState([]);
+  const [loadingRecs, setLoadingRecs] = useState(false);
+  const recsHydratedRef = useRef(false);
 
   // Modali
+  const [detailItem, setDetailItem] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [matchOpen, setMatchOpen] = useState(false);
+  const [matchInitialMode, setMatchInitialMode] = useState('tonight');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [legalOpen, setLegalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState('');
 
   const showToast = (msg) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 2400);
+    setTimeout(() => setToast(''), 2500);
   };
 
-  // Sincronizza lingua/regione col client TMDB
+  // Sincronizza lingua/regione/provider col client TMDB e storage
   useEffect(() => {
     saveLang(lang);
     saveRegion(region);
     configureTmdb({ language: getTmdbLang(lang), region });
   }, [lang, region]);
+
+  useEffect(() => {
+    storageSet(PROVIDERS_KEY, JSON.stringify(providerIds));
+  }, [providerIds]);
+
+  const toggleProvider = (id) => {
+    setProviderIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
 
   // Intercetta link diretto `/join/:code`
   useEffect(() => {
@@ -94,41 +182,39 @@ export default function App() {
     }
   }, [session]);
 
+  // Chiusura modali con tasto Escape (rispettando lo z-order)
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      if (detailItem) setDetailItem(null);
+      else if (legalOpen) setLegalOpen(false);
+      else if (matchOpen) setMatchOpen(false);
+      else if (pickerOpen) setPickerOpen(false);
+      else if (settingsOpen) setSettingsOpen(false);
+      else if (inviteOpen) setInviteOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [detailItem, legalOpen, matchOpen, pickerOpen, settingsOpen, inviteOpen]);
+
   // Sottoscrive ai dati della stanza attiva
   useEffect(() => {
     if (!session?.room?.id) return;
+    recsHydratedRef.current = false;
+    setDataLoaded(false);
     return subscribeRoomData(
       session.room.id,
       (data) => {
         setRoomItems(data.roomItems || []);
         setUserMovies(data.userMovies || []);
+        setSwipes(data.swipes || []);
         if (data.members?.length) setMembers(data.members);
         else setMembers(session.members || []);
+        setDataLoaded(true);
       },
       setSyncStatus
     );
   }, [session?.room?.id]);
-
-  // Ricerca / tendenze
-  useEffect(() => {
-    if (!session) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoadingExplore(true);
-      try {
-        const res = query.trim() ? await searchMulti(query, 1) : await getTrending(1);
-        if (!cancelled) setExploreItems(res.items || []);
-      } catch {
-        if (!cancelled) setExploreItems([]);
-      } finally {
-        if (!cancelled) setLoadingExplore(false);
-      }
-    }, query ? 300 : 0);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [session, query, lang, region]);
 
   // Mappe rapide per incrociare stato personale + stanza
   const myMoviesMap = useMemo(() => {
@@ -161,9 +247,30 @@ export default function App() {
   }, [roomItems]);
 
   const watchlistItems = useMemo(
-    () => roomItems.filter((ri) => ri.watchlist).sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0)),
+    () =>
+      roomItems
+        .filter((ri) => ri.watchlist)
+        .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0)),
     [roomItems]
   );
+
+  // Match tonight keys (for Home badge priority)
+  const tonightMatchKeys = useMemo(() => {
+    const set = new Set();
+    if (!session?.user?.id || !partner?.user_id) return set;
+    const myYes = new Set();
+    const partnerYes = new Set();
+    swipes.forEach((s) => {
+      if (s.mode !== 'tonight' || s.vote !== 'yes') return;
+      const k = movieKey(s.media_type, s.tmdb_id);
+      if (s.user_id === session.user.id) myYes.add(k);
+      if (s.user_id === partner.user_id) partnerYes.add(k);
+    });
+    myYes.forEach((k) => {
+      if (partnerYes.has(k)) set.add(k);
+    });
+    return set;
+  }, [swipes, session?.user?.id, partner?.user_id]);
 
   const stats = useMemo(() => {
     let both = 0;
@@ -179,6 +286,102 @@ export default function App() {
     return { watchlist: watchlistItems.length, both, one };
   }, [myMoviesMap, partnerMoviesMap, watchlistItems.length]);
 
+  // Combined items for balanced recommendations engine
+  const combinedForRecs = useMemo(() => {
+    return roomItems.map((ri) => {
+      const k = movieKey(ri.media_type, ri.tmdb_id);
+      const mine = myMoviesMap.get(k);
+      const other = partnerMoviesMap.get(k);
+      return {
+        ...ri,
+        watched_claudio: Boolean(mine?.watched),
+        watched_eusebia: Boolean(other?.watched),
+        rating_claudio: mine?.rating || 0,
+        rating_eusebia: other?.rating || 0,
+      };
+    });
+  }, [roomItems, myMoviesMap, partnerMoviesMap]);
+
+  const refreshRecs = async (shuffle = false) => {
+    if (!session) return;
+    setLoadingRecs(true);
+    try {
+      const res = await getRecommendations(combinedForRecs, { shuffle, limit: 14 });
+      setRecs(res.items || []);
+      setRecsSeedTitles(res.seedTitles || []);
+    } catch {
+      setRecs([]);
+    } finally {
+      setLoadingRecs(false);
+    }
+  };
+
+  // Trigger recs once data has hydrated from Supabase/local storage (prevents Trending-only after cache clear!)
+  useEffect(() => {
+    if (!session || !dataLoaded) return;
+    if (!recsHydratedRef.current) {
+      recsHydratedRef.current = true;
+      refreshRecs(false);
+    }
+  }, [session, dataLoaded, combinedForRecs.length]);
+
+  // Reload recs when language/region changes after hydration
+  useEffect(() => {
+    if (!session || !recsHydratedRef.current) return;
+    refreshRecs(false);
+  }, [lang, region]);
+
+  // Explore search / mood / providers
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    setExplorePage(1);
+    const timer = setTimeout(
+      async () => {
+        setLoadingExplore(true);
+        try {
+          const res = query.trim()
+            ? await searchMulti(query, 1)
+            : await discoverByMood(exploreMood, { page: 1, providerIds });
+          if (!cancelled) {
+            setExploreItems(res.items || []);
+            setExploreTotalPages(res.totalPages || 1);
+          }
+        } catch {
+          if (!cancelled) setExploreItems([]);
+        } finally {
+          if (!cancelled) setLoadingExplore(false);
+        }
+      },
+      query ? 300 : 0
+    );
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [session, query, exploreMood, lang, region, providerIds.join(',')]);
+
+  const loadMoreExplore = async () => {
+    if (loadingExplore || explorePage >= exploreTotalPages) return;
+    const nextPage = explorePage + 1;
+    setLoadingExplore(true);
+    try {
+      const res = query.trim()
+        ? await searchMulti(query, nextPage)
+        : await discoverByMood(exploreMood, { page: nextPage, providerIds });
+      const seen = new Set(exploreItems.map((i) => movieKey(i.media_type, i.tmdb_id)));
+      const merged = [
+        ...exploreItems,
+        ...(res.items || []).filter((i) => !seen.has(movieKey(i.media_type, i.tmdb_id))),
+      ];
+      setExploreItems(merged);
+      setExplorePage(nextPage);
+      setExploreTotalPages(res.totalPages || nextPage);
+    } finally {
+      setLoadingExplore(false);
+    }
+  };
+
   // Azioni stanza
   const handleCreateRoom = async (e) => {
     e.preventDefault();
@@ -189,7 +392,7 @@ export default function App() {
       setSession(s);
       setMembers(s.members || []);
     } catch (err) {
-      setError(err.message || 'Impossibile creare la stanza.');
+      setError(err.message || 'Unable to create room.');
     } finally {
       setAuthLoading(false);
     }
@@ -205,7 +408,7 @@ export default function App() {
       setMembers(s.members || []);
       window.history.replaceState({}, '', '/');
     } catch (err) {
-      setError(err.message || 'Codice invito non valido.');
+      setError(err.message || 'Invalid invite code.');
     } finally {
       setAuthLoading(false);
     }
@@ -228,16 +431,41 @@ export default function App() {
     setRoomItems((prev) => [next, ...prev.filter((x) => x.id !== next.id)]);
   };
 
+  const addToWatchlist = async (media) => {
+    const k = movieKey(media.media_type, media.tmdb_id);
+    const cur = roomItemsMap.get(k);
+    if (cur?.watchlist) return;
+    const next = await upsertRoomItem(session.room.id, session.user.id, media, {
+      ...cur,
+      watchlist: true,
+    });
+    setRoomItems((prev) => [next, ...prev.filter((x) => x.id !== next.id)]);
+  };
+
   const toggleMyWatched = async (media) => {
     const k = movieKey(media.media_type, media.tmdb_id);
     const cur = myMoviesMap.get(k);
+    // Ensure metadata exists in room_items so Diary/Recs always have title & poster
+    if (!roomItemsMap.has(k)) {
+      const ri = await upsertRoomItem(session.room.id, session.user.id, media, {
+        watchlist: false,
+      });
+      setRoomItems((prev) => [ri, ...prev.filter((x) => x.id !== ri.id)]);
+    }
     const next = await upsertUserMovie(session.user.id, media, {
       ...cur,
       watched: !cur?.watched,
     });
     setUserMovies((prev) => [
       next,
-      ...prev.filter((x) => !(x.user_id === session.user.id && x.media_type === next.media_type && Number(x.tmdb_id) === next.tmdb_id)),
+      ...prev.filter(
+        (x) =>
+          !(
+            x.user_id === session.user.id &&
+            x.media_type === next.media_type &&
+            Number(x.tmdb_id) === next.tmdb_id
+          )
+      ),
     ]);
   };
 
@@ -251,8 +479,119 @@ export default function App() {
     });
     setUserMovies((prev) => [
       next,
-      ...prev.filter((x) => !(x.user_id === session.user.id && x.media_type === next.media_type && Number(x.tmdb_id) === next.tmdb_id)),
+      ...prev.filter(
+        (x) =>
+          !(
+            x.user_id === session.user.id &&
+            x.media_type === next.media_type &&
+            Number(x.tmdb_id) === next.tmdb_id
+          )
+      ),
     ]);
+  };
+
+  const handleSavePersonalNotes = async (media, { personal_note, personal_comment }) => {
+    const k = movieKey(media.media_type, media.tmdb_id);
+    const cur = myMoviesMap.get(k);
+    const next = await upsertUserMovie(session.user.id, media, {
+      ...cur,
+      watched: Boolean(cur?.watched),
+      rating: cur?.rating || null,
+      personal_note,
+      personal_comment,
+    });
+    setUserMovies((prev) => [
+      next,
+      ...prev.filter(
+        (x) =>
+          !(
+            x.user_id === session.user.id &&
+            x.media_type === next.media_type &&
+            Number(x.tmdb_id) === next.tmdb_id
+          )
+      ),
+    ]);
+    showToast('Personal note saved');
+  };
+
+  const handleSaveRoomNotes = async (media, { shared_note, shared_comment }) => {
+    const k = movieKey(media.media_type, media.tmdb_id);
+    const cur = roomItemsMap.get(k);
+    const next = await upsertRoomItem(session.room.id, session.user.id, media, {
+      ...cur,
+      watchlist: Boolean(cur?.watchlist),
+      shared_note,
+      shared_comment,
+    });
+    setRoomItems((prev) => [next, ...prev.filter((x) => x.id !== next.id)]);
+    showToast('Room note saved');
+  };
+
+  const handleSwipe = async (mode, media, vote) => {
+    const row = await upsertRoomSwipe(session.room.id, session.user.id, mode, media, vote);
+    setSwipes((prev) => [row, ...prev.filter((x) => x.id !== row.id)]);
+  };
+
+  const handleUndoSwipe = async (mode, media) => {
+    const id = await deleteRoomSwipe(
+      session.room.id,
+      session.user.id,
+      mode,
+      media.media_type,
+      media.tmdb_id
+    );
+    setSwipes((prev) => prev.filter((x) => x.id !== id));
+  };
+
+  const handleResetTonight = async () => {
+    await clearRoomSwipesByMode(session.room.id, 'tonight');
+    setSwipes((prev) => prev.filter((x) => !(x.room_id === session.room.id && x.mode === 'tonight')));
+    showToast('New night started!');
+  };
+
+  const handleSearchPerson = (name) => {
+    setDetailItem(null);
+    setMatchOpen(false);
+    setActiveTab('explore');
+    setQuery(name);
+  };
+
+  // Exports v2 (Personal vs Room backup)
+  const handleExportPersonal = () => {
+    const myData = Array.from(myMoviesMap.values()).map((um) => ({
+      tmdb_id: um.tmdb_id,
+      media_type: um.media_type,
+      watched: Boolean(um.watched),
+      rating: um.rating || null,
+      personal_note: um.personal_note || '',
+      personal_comment: um.personal_comment || '',
+      updated_at: um.updated_at || new Date().toISOString(),
+    }));
+    const payload = {
+      schema_version: 2,
+      export_type: 'personal',
+      exported_at: new Date().toISOString(),
+      owner_name: session.user.display_name,
+      user_movies: myData,
+    };
+    const date = new Date().toISOString().slice(0, 10);
+    downloadJson(`cineduo-personale-${date}.json`, payload);
+    showToast('Personal JSON exported!');
+  };
+
+  const handleExportRoom = () => {
+    const payload = {
+      schema_version: 2,
+      export_type: 'room',
+      exported_at: new Date().toISOString(),
+      room_name: session.room.name,
+      room_items: roomItems,
+      user_movies: userMovies,
+      room_swipes: swipes,
+    };
+    const date = new Date().toISOString().slice(0, 10);
+    downloadJson(`cineduo-stanza-${date}.json`, payload);
+    showToast('Room backup JSON exported!');
   };
 
   const handleImportV2 = (file) => {
@@ -261,10 +600,10 @@ export default function App() {
       try {
         const parsed = JSON.parse(String(reader.result));
         const n = await importV2Json(session, parsed);
-        showToast(`Importati ${n} titoli dal backup v2!`);
+        showToast(`Imported ${n} titles from JSON v2!`);
         setSettingsOpen(false);
       } catch (err) {
-        showToast(`Errore import: ${err.message}`);
+        showToast(`Import error: ${err.message}`);
       }
     };
     reader.readAsText(file);
@@ -282,6 +621,83 @@ export default function App() {
       showToast(inviteUrl);
     }
   };
+
+  // Diary entries (both mine & partner watched)
+  const diaryEntries = useMemo(() => {
+    const keys = new Set();
+    myMoviesMap.forEach((m, k) => {
+      if (m.watched) keys.add(k);
+    });
+    partnerMoviesMap.forEach((m, k) => {
+      if (m.watched) keys.add(k);
+    });
+
+    const entries = [];
+    keys.forEach((k) => {
+      const mine = myMoviesMap.get(k);
+      const other = partnerMoviesMap.get(k);
+      const ri = roomItemsMap.get(k);
+      const myWatched = Boolean(mine?.watched);
+      const otherWatched = Boolean(other?.watched);
+      if (diaryFilter === 'both' && !(myWatched && otherWatched)) return;
+      if (diaryFilter === 'mine' && !(myWatched && !otherWatched)) return;
+      if (diaryFilter === 'partner' && !(!myWatched && otherWatched)) return;
+      entries.push({
+        key: k,
+        media_type: mine?.media_type || other?.media_type || ri?.media_type,
+        tmdb_id: mine?.tmdb_id || other?.tmdb_id || ri?.tmdb_id,
+        title: ri?.title || `#${mine?.tmdb_id || other?.tmdb_id}`,
+        year: ri?.year || '',
+        poster_path: ri?.poster_path || null,
+        mine,
+        other,
+        ri,
+        myWatched,
+        otherWatched,
+      });
+    });
+    return entries;
+  }, [myMoviesMap, partnerMoviesMap, roomItemsMap, diaryFilter]);
+
+  const legalModal = legalOpen && (
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+      onClick={() => setLegalOpen(false)}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Privacy Policy & Terms"
+        onClick={(e) => e.stopPropagation()}
+        className="relative max-h-[85vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl border border-white/15 bg-[#141722] p-6 text-xs leading-relaxed text-zinc-300"
+      >
+        <button
+          type="button"
+          onClick={() => setLegalOpen(false)}
+          aria-label="Close"
+          className="absolute right-4 top-4 rounded-full border border-white/15 p-1.5 text-zinc-300"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        <h2 className="font-display text-xl font-bold text-white">Privacy Policy & Terms</h2>
+        <p>
+          <strong className="text-white">Minimal Data & GDPR:</strong> CineDuo stores only your room
+          name, chosen display name, anonymous session ID, watchlist, watched status, ratings,
+          notes, and match swipes. No email or phone number is required.
+        </p>
+        <p>
+          <strong className="text-white">Data Portability & Deletion:</strong> You can export your
+          personal archive or room backup as JSON at any time from Settings. To leave a room, use{' '}
+          <em>Leave room</em> in Settings. For permanent server deletion requests, contact the room
+          administrator or service operator.
+        </p>
+        <p>
+          <strong className="text-white">TMDB Attribution:</strong>{' '}
+          {t(lang, 'tmdbAttribution')}
+        </p>
+      </div>
+    </div>
+  );
 
   // --- LANDING / CREATE / JOIN ---
   if (!session) {
@@ -477,8 +893,18 @@ export default function App() {
         </main>
 
         <footer className="relative z-10 mx-auto w-full max-w-5xl px-5 py-6 text-center text-[11px] text-zinc-500">
-          CineDuo · {t(lang, 'tmdbAttribution')}
+          CineDuo ·{' '}
+          <button
+            type="button"
+            onClick={() => setLegalOpen(true)}
+            className="cursor-pointer underline decoration-zinc-600 hover:text-zinc-300"
+          >
+            Privacy & Terms
+          </button>{' '}
+          · {t(lang, 'tmdbAttribution')}
         </footer>
+
+        {legalModal}
       </div>
     );
   }
@@ -493,13 +919,97 @@ export default function App() {
 
   const getBadge = (media) => {
     const k = movieKey(media.media_type, media.tmdb_id);
+    if (tonightMatchKeys.has(k)) {
+      return { text: '🎈 Match', cls: 'bg-amber-400/95 text-zinc-950 border-amber-200/70' };
+    }
     const mine = myMoviesMap.get(k)?.watched;
     const other = partnerMoviesMap.get(k)?.watched;
-    if (mine && other) return { text: t(lang, 'seenByBoth'), cls: 'bg-emerald-500/90 text-emerald-50 border-emerald-300/40' };
-    if (mine) return { text: `${t(lang, 'seenBy')} ${session.user.display_name}`, cls: 'bg-sky-600/90 text-sky-50 border-sky-300/40' };
-    if (other) return { text: `${t(lang, 'seenBy')} ${partner?.display_name || 'Partner'}`, cls: 'bg-orange-500/90 text-orange-50 border-orange-300/40' };
+    if (mine && other) {
+      return {
+        text: t(lang, 'seenByBoth'),
+        cls: 'bg-emerald-500/90 text-emerald-50 border-emerald-300/40',
+      };
+    }
+    if (mine) {
+      return {
+        text: `${t(lang, 'seenBy')} ${session.user.display_name}`,
+        cls: 'bg-sky-600/90 text-sky-50 border-sky-300/40',
+      };
+    }
+    if (other) {
+      return {
+        text: `${t(lang, 'seenBy')} ${partner?.display_name || 'Partner'}`,
+        cls: 'bg-orange-500/90 text-orange-50 border-orange-300/40',
+      };
+    }
     return { text: t(lang, 'newForBoth'), cls: 'bg-zinc-900/80 text-zinc-200 border-white/15' };
   };
+
+  const renderMediaCard = (it) => {
+    const k = movieKey(it.media_type, it.tmdb_id);
+    const mine = myMoviesMap.get(k)?.watched;
+    const wl = roomItemsMap.get(k)?.watchlist;
+    const badge = getBadge(it);
+    return (
+      <article
+        key={k}
+        className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141722] transition hover:border-white/20"
+      >
+        <div
+          onClick={() => setDetailItem(it)}
+          className="relative aspect-[2/3] cursor-pointer overflow-hidden"
+        >
+          <Poster item={it} />
+          <span
+            className={`absolute bottom-2 left-2 rounded-full border px-2 py-0.5 text-[10px] font-bold backdrop-blur ${badge.cls}`}
+          >
+            {badge.text}
+          </span>
+        </div>
+        <div className="flex flex-1 flex-col gap-2 p-2.5">
+          <button
+            type="button"
+            onClick={() => setDetailItem(it)}
+            className="line-clamp-2 min-h-[2.45rem] cursor-pointer text-left font-display text-sm font-semibold leading-snug text-white hover:text-amber-300"
+          >
+            {it.title}
+          </button>
+          <div className="mt-auto flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => toggleMyWatched(it)}
+              className={`flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-semibold ${
+                mine
+                  ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
+                  : 'border-white/10 bg-white/[0.04] text-zinc-300'
+              }`}
+            >
+              <Eye className="h-3 w-3" /> {mine ? '✓' : session.user.display_name.slice(0, 6)}
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleWatchlist(it)}
+              aria-label="Toggle watchlist"
+              className={`flex cursor-pointer items-center justify-center rounded-lg border px-2.5 py-1.5 ${
+                wl
+                  ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
+                  : 'border-white/10 bg-white/[0.04] text-zinc-300'
+              }`}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${wl ? 'fill-amber-300' : ''}`} />
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  const openMatch = (mode = 'tonight') => {
+    setMatchInitialMode(mode);
+    setMatchOpen(true);
+  };
+
+  const activeDetailKey = detailItem ? movieKey(detailItem.media_type, detailItem.tmdb_id) : null;
 
   return (
     <div className="relative min-h-screen overflow-x-hidden pb-24 md:pb-12">
@@ -574,43 +1084,133 @@ export default function App() {
                   {syncStatus.label} · {t(lang, 'inviteCode')}:{' '}
                   <strong className="font-mono text-amber-300">{session.room.invite_code}</strong>
                 </p>
+                <div className="mt-5 flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => openMatch('tonight')}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 px-4 py-2.5 text-sm font-bold text-zinc-950 shadow-lg shadow-amber-500/20 hover:brightness-105"
+                  >
+                    <Heart className="h-4 w-4" /> {t(lang, 'matchBtn')} 🎈
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/[0.12]"
+                  >
+                    <Dices className="h-4 w-4" /> {t(lang, 'pickRandom')}
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-3 gap-2.5">
                 {[
-                  { label: t(lang, 'statWatchlist'), val: stats.watchlist, tone: 'text-amber-300' },
-                  { label: t(lang, 'statBoth'), val: stats.both, tone: 'text-emerald-300' },
-                  { label: t(lang, 'statOne'), val: stats.one, tone: 'text-sky-300' },
+                  {
+                    label: t(lang, 'statWatchlist'),
+                    val: stats.watchlist,
+                    tone: 'text-amber-300',
+                    onClick: () => setActiveTab('watchlist'),
+                  },
+                  {
+                    label: t(lang, 'statBoth'),
+                    val: stats.both,
+                    tone: 'text-emerald-300',
+                    onClick: () => {
+                      setDiaryFilter('both');
+                      setActiveTab('diary');
+                    },
+                  },
+                  {
+                    label: t(lang, 'statOne'),
+                    val: stats.one,
+                    tone: 'text-sky-300',
+                    onClick: () => {
+                      setDiaryFilter('all');
+                      setActiveTab('diary');
+                    },
+                  },
                 ].map((s) => (
-                  <div key={s.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3 text-center">
+                  <button
+                    key={s.label}
+                    type="button"
+                    onClick={s.onClick}
+                    className="cursor-pointer rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3 text-center transition hover:border-white/20 hover:bg-white/[0.08]"
+                  >
                     <div className={`font-display text-2xl font-bold ${s.tone}`}>{s.val}</div>
                     <div className="mt-0.5 text-[10px] text-zinc-400">{s.label}</div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </section>
 
+            {/* Ready for tonight */}
             <section>
-              <h2 className="mb-3 font-display text-xl font-bold text-white">{t(lang, 'readyTonight')}</h2>
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-display text-xl font-bold text-white">
+                  {t(lang, 'readyTonight')}
+                </h2>
+                {watchlistItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('watchlist')}
+                    className="cursor-pointer text-xs font-semibold text-amber-300 hover:underline"
+                  >
+                    {t(lang, 'tabWatchlist')} →
+                  </button>
+                )}
+              </div>
               {watchlistItems.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-zinc-400">
-                  🌱 {t(lang, 'statWatchlist')}: 0 — {t(lang, 'tabExplore')}
+                  🌱 {t(lang, 'statWatchlist')}: 0 —{' '}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('explore')}
+                    className="cursor-pointer font-semibold text-amber-300 underline"
+                  >
+                    {t(lang, 'tabExplore')}
+                  </button>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-5">
-                  {watchlistItems.slice(0, 10).map((it) => {
-                    const badge = getBadge(it);
-                    return (
-                      <article key={it.id} className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141722]">
-                        <div className="relative aspect-[2/3]">
-                          <Poster item={it} />
-                          <span className={`absolute bottom-2 left-2 rounded-full border px-2 py-0.5 text-[10px] font-bold backdrop-blur ${badge.cls}`}>
-                            {badge.text}
-                          </span>
-                        </div>
-                        <div className="p-2.5 text-sm font-semibold text-white truncate">{it.title}</div>
-                      </article>
-                    );
-                  })}
+                  {[...watchlistItems]
+                    .sort((a, b) => {
+                      const aMatch = tonightMatchKeys.has(movieKey(a.media_type, a.tmdb_id)) ? 1 : 0;
+                      const bMatch = tonightMatchKeys.has(movieKey(b.media_type, b.tmdb_id)) ? 1 : 0;
+                      return bMatch - aMatch || (b.updated_at || 0) - (a.updated_at || 0);
+                    })
+                    .slice(0, 10)
+                    .map((it) => renderMediaCard(it))}
+                </div>
+              )}
+            </section>
+
+            {/* Recommended for you two */}
+            <section>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-xl font-bold text-white">
+                    {t(lang, 'recommended')}
+                  </h2>
+                  {recsSeedTitles.length > 0 && (
+                    <p className="text-[11px] text-zinc-500">
+                      Based on {recsSeedTitles.join(', ')}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => refreshRecs(true)}
+                  disabled={loadingRecs}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingRecs ? 'animate-spin' : ''}`} />
+                  {t(lang, 'refresh')}
+                </button>
+              </div>
+
+              {loadingRecs && recs.length === 0 ? (
+                <div className="py-10 text-center text-sm text-zinc-400">…</div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                  {recs.slice(0, 10).map((it) => renderMediaCard(it))}
                 </div>
               )}
             </section>
@@ -618,7 +1218,7 @@ export default function App() {
         )}
 
         {activeTab === 'explore' && (
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
               <input
@@ -630,49 +1230,158 @@ export default function App() {
               />
             </div>
 
-            {loadingExplore ? (
+            {!query.trim() && (
+              <>
+                <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  {EXPLORE_MOODS.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setExploreMood(m.id)}
+                      className={`shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                        exploreMood === m.id
+                          ? 'border-amber-400/60 bg-amber-400/15 text-amber-200'
+                          : 'border-white/10 bg-[#141722] text-zinc-300 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Quick streaming subscriptions filter */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 pr-1 text-[11px] font-semibold text-zinc-500">
+                    <Tv className="h-3.5 w-3.5" /> {region}:
+                  </span>
+                  {STREAMING_PROVIDERS.map((p) => {
+                    const active = providerIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => toggleProvider(p.id)}
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          active
+                            ? 'border-sky-400/50 bg-sky-500/15 text-sky-200'
+                            : 'border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {p.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {loadingExplore && exploreItems.length === 0 ? (
               <div className="py-10 text-center text-sm text-zinc-400">…</div>
             ) : (
-              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {exploreItems.map((it) => {
-                  const k = movieKey(it.media_type, it.tmdb_id);
-                  const mine = myMoviesMap.get(k)?.watched;
-                  const wl = roomItemsMap.get(k)?.watchlist;
+              <>
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                  {exploreItems.map((it) => renderMediaCard(it))}
+                </div>
+                {explorePage < exploreTotalPages && (
+                  <div className="pt-4 text-center">
+                    <button
+                      type="button"
+                      onClick={loadMoreExplore}
+                      disabled={loadingExplore}
+                      className="cursor-pointer rounded-xl border border-white/15 bg-white/[0.05] px-5 py-2.5 text-xs font-bold text-zinc-200 hover:bg-white/[0.1] disabled:opacity-50"
+                    >
+                      {loadingExplore ? '…' : 'Load more'}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'watchlist' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-xl font-bold text-white">
+                {t(lang, 'tabWatchlist')} ({watchlistItems.length})
+              </h2>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => openMatch('tonight')}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-zinc-950"
+                >
+                  <Heart className="h-3.5 w-3.5" /> {t(lang, 'matchBtn')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-white"
+                >
+                  <Dices className="h-3.5 w-3.5" /> {t(lang, 'pickRandom')}
+                </button>
+              </div>
+            </div>
+
+            {watchlistItems.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-zinc-400">
+                Your Watchlist is empty. Explore movies & shows to add some!
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                {watchlistItems.map((it) => {
                   const badge = getBadge(it);
                   return (
-                    <article key={k} className="flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141722]">
-                      <div className="relative aspect-[2/3]">
-                        <Poster item={it} />
-                        <span className={`absolute bottom-2 left-2 rounded-full border px-2 py-0.5 text-[10px] font-bold backdrop-blur ${badge.cls}`}>
-                          {badge.text}
-                        </span>
-                      </div>
-                      <div className="flex flex-1 flex-col gap-2 p-2.5">
-                        <div className="line-clamp-2 min-h-[2.4rem] font-display text-sm font-semibold text-white">
+                    <div
+                      key={it.id}
+                      className="flex gap-3 rounded-2xl border border-white/[0.08] bg-[#141722] p-3"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setDetailItem(it)}
+                        className="aspect-[2/3] w-16 shrink-0 cursor-pointer overflow-hidden rounded-xl"
+                      >
+                        <Poster item={it} compact />
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => setDetailItem(it)}
+                          className="block max-w-full cursor-pointer truncate font-display font-bold text-white hover:text-amber-300"
+                        >
                           {it.title}
+                        </button>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
+                          {it.year && <span>{it.year}</span>}
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}
+                          >
+                            {badge.text}
+                          </span>
                         </div>
-                        <div className="mt-auto flex gap-1.5">
+                        {it.shared_note && (
+                          <p className="mt-1.5 line-clamp-1 text-xs text-zinc-400">
+                            “{it.shared_note}”
+                          </p>
+                        )}
+                        <div className="mt-2.5 flex gap-1.5">
                           <button
                             type="button"
-                            onClick={() => toggleMyWatched(it)}
-                            className={`flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-semibold ${
-                              mine ? 'border-sky-400/40 bg-sky-500/15 text-sky-300' : 'border-white/10 bg-white/[0.04] text-zinc-300'
-                            }`}
+                            onClick={() => setDetailItem(it)}
+                            className="cursor-pointer rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-zinc-200"
                           >
-                            <Eye className="h-3 w-3" /> {mine ? '✓' : 'Io'}
+                            Details
                           </button>
                           <button
                             type="button"
                             onClick={() => toggleWatchlist(it)}
-                            className={`flex cursor-pointer items-center justify-center rounded-lg border px-2.5 py-1.5 ${
-                              wl ? 'border-amber-400/50 bg-amber-400/15 text-amber-300' : 'border-white/10 bg-white/[0.04] text-zinc-300'
-                            }`}
+                            className="cursor-pointer rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-white/10 hover:text-white"
                           >
-                            <Bookmark className={`h-3.5 w-3.5 ${wl ? 'fill-amber-300' : ''}`} />
+                            Remove
                           </button>
                         </div>
                       </div>
-                    </article>
+                    </div>
                   );
                 })}
               </div>
@@ -680,53 +1389,128 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'watchlist' && (
-          <div className="grid gap-3 md:grid-cols-2">
-            {watchlistItems.map((it) => (
-              <div key={it.id} className="flex gap-3 rounded-2xl border border-white/[0.08] bg-[#141722] p-3">
-                <div className="aspect-[2/3] w-16 shrink-0 overflow-hidden rounded-xl">
-                  <Poster item={it} compact />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-display font-bold text-white">{it.title}</div>
-                  <div className="mt-0.5 text-xs text-zinc-400">{it.year}</div>
-                  <button
-                    type="button"
-                    onClick={() => toggleWatchlist(it)}
-                    className="mt-3 cursor-pointer rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
         {activeTab === 'diary' && (
-          <div className="grid gap-3 md:grid-cols-2">
-            {Array.from(myMoviesMap.values())
-              .filter((m) => m.watched)
-              .map((um) => {
-                const ri = roomItemsMap.get(movieKey(um.media_type, um.tmdb_id));
-                const title = ri?.title || `#${um.tmdb_id}`;
-                return (
-                  <div key={`${um.media_type}_${um.tmdb_id}`} className="rounded-2xl border border-white/[0.08] bg-[#141722] p-4 space-y-2">
-                    <div className="font-display font-bold text-white">{title}</div>
-                    <StarRating
-                      label={session.user.display_name}
-                      value={um.rating || 0}
-                      onChange={(val) => handleRate({ tmdb_id: um.tmdb_id, media_type: um.media_type, title }, val)}
-                    />
-                  </div>
-                );
-              })}
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'both', label: `🟢 ${t(lang, 'statBoth')}` },
+                { id: 'mine', label: `🔵 ${session.user.display_name}` },
+                { id: 'partner', label: `🟠 ${partner?.display_name || 'Partner'}` },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setDiaryFilter(f.id)}
+                  className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    diaryFilter === f.id
+                      ? 'border-amber-400/60 bg-amber-400/15 text-amber-200'
+                      : 'border-white/10 bg-[#141722] text-zinc-300 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {diaryEntries.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-zinc-400">
+                No watched titles in this filter yet.
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                {diaryEntries.map((entry) => {
+                  const statusBadge =
+                    entry.myWatched && entry.otherWatched
+                      ? {
+                          text: t(lang, 'seenByBoth'),
+                          cls: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200',
+                        }
+                      : entry.myWatched
+                      ? {
+                          text: `${t(lang, 'seenBy')} ${session.user.display_name}`,
+                          cls: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
+                        }
+                      : {
+                          text: `${t(lang, 'seenBy')} ${partner?.display_name || 'Partner'}`,
+                          cls: 'border-orange-400/40 bg-orange-500/15 text-orange-200',
+                        };
+
+                  return (
+                    <div
+                      key={entry.key}
+                      className="flex gap-3 rounded-2xl border border-white/[0.08] bg-[#141722] p-3.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setDetailItem(entry)}
+                        className="aspect-[2/3] w-16 shrink-0 cursor-pointer overflow-hidden rounded-xl"
+                      >
+                        <Poster item={entry} compact />
+                      </button>
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => setDetailItem(entry)}
+                            className="block max-w-full cursor-pointer truncate font-display font-bold text-white hover:text-amber-300"
+                          >
+                            {entry.title}
+                          </button>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
+                            {entry.year && <span>{entry.year}</span>}
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusBadge.cls}`}
+                            >
+                              {statusBadge.text}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <StarRating
+                            label={session.user.display_name}
+                            value={entry.mine?.rating || 0}
+                            onChange={(val) =>
+                              handleRate(
+                                {
+                                  tmdb_id: entry.tmdb_id,
+                                  media_type: entry.media_type,
+                                  title: entry.title,
+                                },
+                                val
+                              )
+                            }
+                          />
+                          <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-2.5 py-1.5">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                              {partner?.display_name || 'Partner'}
+                            </div>
+                            <div className="mt-0.5 text-xs font-bold text-amber-300">
+                              {entry.other?.rating ? `★ ${entry.other.rating} / 5` : '—'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </main>
 
       <footer className="relative z-10 mx-auto max-w-6xl px-4 pb-6 pt-2 text-center text-[11px] text-zinc-500">
-        CineDuo · {t(lang, 'tmdbAttribution')}
+        CineDuo ·{' '}
+        <button
+          type="button"
+          onClick={() => setLegalOpen(true)}
+          className="cursor-pointer underline decoration-zinc-600 hover:text-zinc-300"
+        >
+          Privacy & Terms
+        </button>{' '}
+        · {t(lang, 'tmdbAttribution')}
       </footer>
 
       {/* Mobile bottom nav */}
@@ -749,6 +1533,53 @@ export default function App() {
           );
         })}
       </nav>
+
+      {/* DetailModal */}
+      <DetailModal
+        item={detailItem}
+        myMovie={activeDetailKey ? myMoviesMap.get(activeDetailKey) : null}
+        partnerMovie={activeDetailKey ? partnerMoviesMap.get(activeDetailKey) : null}
+        roomItem={activeDetailKey ? roomItemsMap.get(activeDetailKey) : null}
+        myName={session.user.display_name}
+        partnerName={partner?.display_name || 'Partner'}
+        onClose={() => setDetailItem(null)}
+        onToggleWatched={toggleMyWatched}
+        onToggleWatchlist={toggleWatchlist}
+        onRate={handleRate}
+        onSavePersonalNotes={handleSavePersonalNotes}
+        onSaveRoomNotes={handleSaveRoomNotes}
+        onSearchPerson={handleSearchPerson}
+      />
+
+      {/* PickerModal */}
+      <PickerModal
+        open={pickerOpen}
+        watchlist={watchlistItems}
+        onClose={() => setPickerOpen(false)}
+        onOpenDetail={(it) => setDetailItem(it)}
+      />
+
+      {/* MatchModal */}
+      <MatchModal
+        open={matchOpen}
+        initialMode={matchInitialMode}
+        myId={session.user.id}
+        partnerId={partner?.user_id || null}
+        myName={session.user.display_name}
+        partnerName={partner?.display_name || 'Partner'}
+        watchlist={watchlistItems}
+        roomItems={roomItems}
+        myMoviesMap={myMoviesMap}
+        partnerMoviesMap={partnerMoviesMap}
+        swipes={swipes}
+        providerIds={providerIds}
+        onClose={() => setMatchOpen(false)}
+        onSwipe={handleSwipe}
+        onUndoSwipe={handleUndoSwipe}
+        onResetTonight={handleResetTonight}
+        onOpenDetail={(it) => setDetailItem(it)}
+        onAddToWatchlist={addToWatchlist}
+      />
 
       {/* Invite modal */}
       {inviteOpen && (
@@ -795,7 +1626,7 @@ export default function App() {
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md space-y-4 rounded-3xl border border-white/15 bg-[#141722] p-6"
+            className="relative max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl border border-white/15 bg-[#141722] p-6"
           >
             <button
               type="button"
@@ -836,24 +1667,78 @@ export default function App() {
                   ))}
                 </select>
               </label>
+
+              <div>
+                <div className="mb-1.5 text-xs font-semibold text-zinc-400">
+                  Streaming subscriptions
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {STREAMING_PROVIDERS.map((p) => {
+                    const active = providerIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => toggleProvider(p.id)}
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          active
+                            ? 'border-sky-400/50 bg-sky-500/15 text-sky-200'
+                            : 'border-white/10 bg-[#0e1017] text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {p.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             <hr className="border-white/[0.08]" />
 
-            <div className="flex flex-wrap gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[0.1]">
-                <Upload className="h-3.5 w-3.5" /> {t(lang, 'importJson')} (v2)
-                <input
-                  type="file"
-                  accept="application/json"
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleImportV2(f);
-                    e.target.value = '';
-                  }}
-                />
-              </label>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-zinc-400">Backup & Portability (v2)</div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportPersonal}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/20"
+                >
+                  <Download className="h-3.5 w-3.5" /> {t(lang, 'personalExport')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportRoom}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/20"
+                >
+                  <Download className="h-3.5 w-3.5" /> {t(lang, 'roomExport')}
+                </button>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/[0.1]">
+                  <Upload className="h-3.5 w-3.5" /> {t(lang, 'importJson')}
+                  <input
+                    type="file"
+                    accept="application/json"
+                    hidden
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleImportV2(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <hr className="border-white/[0.08]" />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setLegalOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+              >
+                <Shield className="h-3.5 w-3.5" /> Privacy & Terms
+              </button>
               <button
                 type="button"
                 onClick={handleLeaveRoom}
@@ -866,8 +1751,10 @@ export default function App() {
         </div>
       )}
 
+      {legalModal}
+
       {toast && (
-        <div className="pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-white/15 bg-[#181c28]/95 px-4 py-2.5 text-sm font-medium text-white shadow-2xl md:bottom-6">
+        <div className="pointer-events-none fixed bottom-20 left-1/2 z-[80] -translate-x-1/2 rounded-xl border border-white/15 bg-[#181c28]/95 px-4 py-2.5 text-sm font-medium text-white shadow-2xl md:bottom-6">
           {toast}
         </div>
       )}

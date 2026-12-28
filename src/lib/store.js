@@ -293,6 +293,41 @@ export async function upsertRoomSwipe(roomId, userId, mode, media, vote) {
   return row;
 }
 
+export async function deleteRoomSwipe(roomId, userId, mode, mediaType, tmdbId) {
+  const id = `${roomId}_${userId}_${mode}_${mediaType}_${Number(tmdbId)}`;
+
+  if (!hasSupabaseConfig || !supabase || String(roomId).startsWith('local-')) {
+    const prev = loadLocalJson(SWIPES_KEY, []);
+    saveLocalJson(
+      SWIPES_KEY,
+      prev.filter((x) => x.id !== id)
+    );
+    return id;
+  }
+
+  const { error } = await supabase.from('room_swipes').delete().eq('id', id);
+  if (error) throw error;
+  return id;
+}
+
+export async function clearRoomSwipesByMode(roomId, mode) {
+  if (!hasSupabaseConfig || !supabase || String(roomId).startsWith('local-')) {
+    const prev = loadLocalJson(SWIPES_KEY, []);
+    saveLocalJson(
+      SWIPES_KEY,
+      prev.filter((x) => !(x.room_id === roomId && x.mode === mode))
+    );
+    return;
+  }
+
+  const { error } = await supabase
+    .from('room_swipes')
+    .delete()
+    .eq('room_id', roomId)
+    .eq('mode', mode);
+  if (error) throw error;
+}
+
 /**
  * Importa il file JSON `v2` esportato da CineMatch privato (sia personale che backup stanza!).
  */
