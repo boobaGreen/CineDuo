@@ -794,70 +794,114 @@ export default function App() {
           </select>
         </header>
 
-        <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 items-center px-5 py-8">
+        <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-5 py-8">
           {view === 'landing' && (
-            <div className="animate-fade-in-up grid w-full gap-10 md:grid-cols-[1.2fr_1fr] md:items-center">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                  <Heart className="h-3 w-3 fill-amber-300" /> {t(lang, 'heroBadge')}
-                </span>
-                <h1 className="mt-4 font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl">
-                  {t(lang, 'heroTitle')}{' '}
-                  <span className="text-amber-300">{t(lang, 'heroTitleAccent')}</span>.
-                </h1>
-                <p className="mt-4 max-w-xl text-base leading-relaxed text-zinc-400">
-                  {t(lang, 'heroDesc')}
-                </p>
+            <div className="animate-fade-in-up w-full space-y-14">
+              <div className="grid w-full gap-10 md:grid-cols-[1.2fr_1fr] md:items-center">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                    <Heart className="h-3 w-3 fill-amber-300" /> {t(lang, 'heroBadge')}
+                  </span>
+                  <h1 className="mt-4 font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl">
+                    {t(lang, 'heroTitle')}{' '}
+                    <span className="text-amber-300">{t(lang, 'heroTitleAccent')}</span>.
+                  </h1>
+                  <p className="mt-4 max-w-xl text-base leading-relaxed text-zinc-400">
+                    {t(lang, 'heroDesc')}
+                  </p>
 
-                <div className="mt-7 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setView('create');
-                      setError('');
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-lg shadow-amber-500/25 transition hover:brightness-105 active:scale-95"
-                  >
-                    <span>{t(lang, 'createRoom')}</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setView('join');
-                      setError('');
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-white/[0.12]"
-                  >
-                    <KeyRound className="h-4 w-4" />
-                    <span>{t(lang, 'haveInvite')}</span>
-                  </button>
+                  <div className="mt-7 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView('create');
+                        setError('');
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 px-6 py-3.5 text-sm font-bold text-zinc-950 shadow-lg shadow-amber-500/25 transition hover:brightness-105 active:scale-95"
+                    >
+                      <span>{t(lang, 'createRoom')}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView('join');
+                        setError('');
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-white/[0.12]"
+                    >
+                      <KeyRound className="h-4 w-4" />
+                      <span>{t(lang, 'haveInvite')}</span>
+                    </button>
+                  </div>
+                  <p className="mt-3 text-xs text-zinc-500">{t(lang, 'ctaNote')}</p>
+                </div>
+
+                <div className="grid gap-3">
+                  {[
+                    { icon: Sparkles, title: t(lang, 'feat1Title'), desc: t(lang, 'feat1Desc') },
+                    { icon: Heart, title: t(lang, 'feat2Title'), desc: t(lang, 'feat2Desc') },
+                    { icon: Users, title: t(lang, 'feat3Title'), desc: t(lang, 'feat3Desc') },
+                  ].map((f) => {
+                    const Icon = f.icon;
+                    return (
+                      <div
+                        key={f.title}
+                        className="flex gap-3.5 rounded-2xl border border-white/[0.08] bg-[#141722]/90 p-4"
+                      >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <h2 className="font-display text-sm font-bold text-white">{f.title}</h2>
+                          <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">{f.desc}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="grid gap-3">
-                {[
-                  { icon: Sparkles, title: t(lang, 'feat1Title'), desc: t(lang, 'feat1Desc') },
-                  { icon: Heart, title: t(lang, 'feat2Title'), desc: t(lang, 'feat2Desc') },
-                  { icon: Users, title: t(lang, 'feat3Title'), desc: t(lang, 'feat3Desc') },
-                ].map((f) => {
-                  const Icon = f.icon;
-                  return (
-                    <div
-                      key={f.title}
-                      className="flex gap-3.5 rounded-2xl border border-white/[0.08] bg-[#141722]/90 p-4"
-                    >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <div>
-                        <h2 className="font-display text-sm font-bold text-white">{f.title}</h2>
-                        <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">{f.desc}</p>
+              {/* Complete feature showcase */}
+              <section className="space-y-6">
+                <div className="text-center">
+                  <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+                    {t(lang, 'showcaseTitle')}
+                  </h2>
+                  <p className="mx-auto mt-2 max-w-2xl text-sm text-zinc-400">
+                    {t(lang, 'showcaseSubtitle')}
+                  </p>
+                </div>
+
+                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {[
+                    { icon: Bookmark, title: t(lang, 's1Title'), desc: t(lang, 's1Desc'), tone: 'bg-amber-400/15 text-amber-300' },
+                    { icon: Eye, title: t(lang, 's2Title'), desc: t(lang, 's2Desc'), tone: 'bg-emerald-500/15 text-emerald-300' },
+                    { icon: Dices, title: t(lang, 's3Title'), desc: t(lang, 's3Desc'), tone: 'bg-pink-500/15 text-pink-300' },
+                    { icon: Tv, title: t(lang, 's4Title'), desc: t(lang, 's4Desc'), tone: 'bg-sky-500/15 text-sky-300' },
+                    { icon: BookOpen, title: t(lang, 's5Title'), desc: t(lang, 's5Desc'), tone: 'bg-purple-500/15 text-purple-300' },
+                    { icon: Users, title: t(lang, 's6Title'), desc: t(lang, 's6Desc'), tone: 'bg-orange-500/15 text-orange-300' },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div
+                        key={item.title}
+                        className="rounded-2xl border border-white/[0.08] bg-[#141722]/75 p-5 transition hover:border-white/20"
+                      >
+                        <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${item.tone}`}>
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <h3 className="mt-3.5 font-display text-sm font-bold text-white">
+                          {item.title}
+                        </h3>
+                        <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                          {item.desc}
+                        </p>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              </section>
             </div>
           )}
 
