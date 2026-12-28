@@ -123,7 +123,8 @@ export async function joinRoomByCode({ inviteCode, displayName }) {
     p_display_name: displayName,
   });
   if (joinErr || !room) {
-    throw new Error('Codice invito non trovato.');
+    console.error('[CineDuo] join_room_by_code error:', joinErr);
+    throw new Error(joinErr?.message || 'Codice invito non trovato.');
   }
 
   const { data: members } = await supabase
