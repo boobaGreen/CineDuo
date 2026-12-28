@@ -79,7 +79,28 @@
 
 ---
 
-## 5. Roadmap Operativa
+## 5. Scenari Realistici: Utenti, Tempi & Guadagni
+
+> **Parametri usati (benchmark reali app consumer freemium di nicchia):**
+> - **Prezzo *CineDuo Plus*:** €2,49/mese oppure €19,99/anno **per stanza** (~€1,90/mese medio effettivo dopo sconto annuale).
+> - **Conversione Free → Plus:** **2%–4%** delle coppie attive mensili (tipica per app di utilità/lifestyle senza ads).
+> - **Nota importante:** i ricavi netti vanno al netto di commissioni pagamento (Stripe ~2–3% o store Apple/Google 15% Small Business) e dell'**eventuale licenza commerciale TMDB**.
+
+| Scenario | Orizzonte | Canali principali | Coppie attive/mese | Paganti *Plus* (2%–4%) | Ricavi lordi / mese (MRR) | Costi infra / mese | Margine lordo indicativo |
+|---|---|---|---|---|---|---|---|
+| **Conservativo** *(solo IT, part-time)* | **6–12 mesi** | Amici, passaparola, Reddit IT | 200–500 | 5–15 | **€10–30** | ~€1–25 | Break-even / piccola birra |
+| **Realistico** *(IT + EN, organico)* | **12–18 mesi** | Reels/TikTok, Reddit (`r/SideProject`, `r/Letterboxd`), Product Hunt | 2.000–5.000 | 60–180 | **€115–340** | ~€45–75 | **€70–265/mese** *(~€850–3.100/anno)* |
+| **Ambizioso** *(Store iOS/Android + virale)* | **18–36 mesi** | ASO App Store/Play Store, Reels virali, creator cinema | 15.000–40.000 | 450–1.400 | **€850–2.650** | ~€120–300 | **€700–2.300/mese** *(~€8.400–27.000/anno)* |
+
+### Cosa fa davvero la differenza tra i 3 scenari
+1. **Lingua inglese sin dalla Fase 2:** restare solo in italiano riduce il mercato potenziale di ~10x.
+2. **Retention del venerdì sera (notifiche + *Match*):** le coppie tornano solo se l'app risolve *davvero* la scelta in 2 minuti (qui il filtro **«Solo sulle nostre piattaforme streaming»** è la chiave).
+3. **Marketing organico autentico:** video da 15 secondi ultra-relatabili (*"Noi ogni venerdì alle 21:30..."*) hanno costi €0 e funzionano molto meglio delle ads a pagamento in questa nicchia.
+4. **Riferimento ai competitor:** anche app indipendenti semplici (come *Matched*, *CineSwipe* o tool di nicchia su *r/Letterboxd*) raramente diventano unicorni da milioni, ma **possono diventare ottimi side project profittevoli** (€500–2.500/mese ricorrenti) o ottime referenze di portfolio!
+
+---
+
+## 6. Roadmap Operativa
 
 ### Fase 1 — Fondazione Multi-Stanza (Private Beta: 5–10 coppie amiche)
 - [ ] Creare progetto **Supabase** dedicato a `CineDuo` + eseguire `supabase/schema.sql`.
