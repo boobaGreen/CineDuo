@@ -114,25 +114,34 @@ Lancio diretto con **5 lingue principali (+1 opzionale)** e **fallback automatic
 
 ## 6. Roadmap Operativa
 
-### Fase 1 — Fondazione Multi-Stanza (Private Beta: 5–10 coppie amiche)
-- [ ] Creare progetto **Supabase** dedicato a `CineDuo` + eseguire `supabase/schema.sql`.
-- [ ] Abilitare **Supabase Auth** (consigliato: *Anonymous Auth* per ingresso in 5 secondi + upgrade opzionale a *Magic Link email* per salvare l'account).
-- [ ] Collegare nuovo progetto **Vercel** con `TMDB_API_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
-- [ ] Implementare creazione stanza, codice invito + link diretto `/join/:code` condivisibile su WhatsApp.
-- [ ] Portare i tab modulari e modali da `cineMatch` adattati a `user_movies` + `room_items` + `room_swipes`.
-- [ ] Aggiungere **Error Boundary**, wrapper `localStorage` sicuro e cron `api/keepalive.js`.
-- [ ] Aggiungere **importatore JSON `v2`** (personale e di stanza) per importare i dati di Claudio & Eusebia.
+> **Legenda sincronizzazione con `cineMatch` (alpha privata Claudio & Eusebia):**
+> - **`[Pubblica + Alpha]`** → utile anche per la vostra app privata (`cineMatch`).
+> - **`[Solo Pubblica]`** → specifica del servizio pubblico multi-stanza (non serve in `cineMatch`).
+
+### Fase 1 — Fondazione Multi-Stanza (Private Beta: 5–10 coppie amiche) — **COMPLETATA!**
+- [x] Creare progetto **Supabase** dedicato a `CineDuo` + eseguire `supabase/schema.sql` (`[Solo Pubblica]`).
+- [x] Abilitare **Supabase Anonymous Auth** + RPC sicura `join_room_by_code` (`[Solo Pubblica]`).
+- [x] Collegare nuovo progetto **Vercel** (`cineduo-sigma.vercel.app`) con `TMDB_API_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (`[Solo Pubblica]`).
+- [x] Creazione stanza, codice invito + link diretto `/join/:code` condivisibile su WhatsApp (`[Solo Pubblica]`).
+- [x] **RoomSwitcher** per stanze multiple (es. *Compagna* + *Figlia*) (`[Solo Pubblica]`).
+- [x] Portare `DetailModal`, `MatchModal`, `PickerModal`, Home Consigliati, Esplora, Watchlist, Diario (`[Pubblica + Alpha]` — allineati!).
+- [x] **Error Boundary**, wrapper `localStorage` sicuro (`safeStorage.js`) e cron `api/keepalive.js` (`[Pubblica + Alpha]`).
+- [x] **Export/Import JSON `v2`** (personale e stanza) + guida `MIGRATION.md` (`[Pubblica + Alpha]`).
+- [x] Pallino **Online in tempo reale** (Presence) + header pulito senza `Cloud live` (`[Pubblica + Alpha]` — fatto su entrambe!).
 
 ### Fase 2 — Lancio Pubblico & Acquisizione (100–1.000 coppie)
-- [ ] Filtro **`Solo sulle nostre piattaforme streaming`** (`with_watch_providers`) con regione selezionabile (`IT`, `US`, `GB`, `ES`, `FR`, `DE`, `BR`, `IN`).
-- [ ] Localizzazione **5 lingue** (`en-US`, `es-ES`, `fr-FR`, `it-IT`, `de-DE`) + opzionale `pt-BR` con fallback `→ en-US`.
-- [ ] Rate limiting sul proxy `api/tmdb.js` (Upstash Redis free) + cache CDN differenziata.
-- [ ] Pagine **Privacy Policy / Termini** + pulsante **Elimina account e stanza**.
-- [ ] Condivisione esterna card **«È un Match!»** / **«Top del mese»**.
-- [ ] Lancio organico su **Reddit** (`r/SideProject`, `r/Letterboxd`, `r/ItalyInformatica`), **TikTok / Reels** e **Product Hunt**.
+- [x] Filtro **`Solo sulle nostre piattaforme streaming`** (`with_watch_providers`) con regione selezionabile (`IT`, `US`, `GB`, `ES`, `FR`, `DE`, `BR`, `IN`) (`[Pubblica + Alpha]` — *candidato da valutare su `cineMatch`*).
+- [x] Localizzazione **5 lingue** (`en-US`, `es-ES`, `fr-FR`, `it-IT`, `de-DE`) + opzionale `pt-BR` con fallback `→ en-US` (`[Solo Pubblica]`).
+- [x] Modale **Privacy Policy / Termini** (`[Solo Pubblica]`).
+- [ ] **Pulsante «Elimina account e stanza»** lato server (GDPR/store) (`[Solo Pubblica]`).
+- [ ] **Login opzionale Email Magic Link / Google** per recuperare stanze e archivio cambiando telefono (`[Solo Pubblica]`).
+- [ ] **Captcha** su Supabase Anonymous Auth contro abusi/bot (`[Solo Pubblica]`).
+- [ ] **Rate limiting** sul proxy `api/tmdb.js` (Upstash Redis free) + cache CDN (`[Solo Pubblica]`).
+- [ ] **Importazione CSV da Letterboxd / IMDb** (`[Pubblica + Alpha]` — *utile anche a voi!*).
+- [ ] **Condivisione esterna card «È un Match!» / «Top del mese»** (`[Pubblica + Alpha]` — *opzionale carina anche in alpha*).
+- [ ] Lancio organico su **Reddit**, **TikTok / Reels** e **Product Hunt** (`[Solo Pubblica]`).
 
 ### Fase 3 — Scala, Store Mobile & Monetizzazione
-- [ ] **Capacitor** per **App Store** e **Google Play** + notifiche push native.
-- [ ] Importazione CSV da **Letterboxd / IMDb**.
-- [ ] **CineDuo Wrapped** annuale.
-- [ ] Verifica licenza commerciale TMDB e attivazione piano **CineDuo Plus** per stanza.
+- [ ] **Capacitor** per **App Store** e **Google Play** + notifiche push native (`[Solo Pubblica]`).
+- [ ] **CineDuo Wrapped** annuale (`[Pubblica + Alpha]` — *carinissimo anche per voi a fine anno!*).
+- [ ] Verifica licenza commerciale TMDB e attivazione piano **CineDuo Plus** per stanza (`[Solo Pubblica]`).
