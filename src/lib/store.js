@@ -6,6 +6,7 @@ import { supabase, hasSupabaseConfig, generateInviteCode } from './supabase.js';
 import { storageGet, storageSet, storageRemove } from './safeStorage.js';
 
 const SESSION_KEY = 'cineduo_local_session';
+const LOCAL_ROOMS_KEY = 'cineduo_local_rooms';
 const ROOM_ITEMS_KEY = 'cineduo_room_items';
 const USER_MOVIES_KEY = 'cineduo_user_movies';
 const SWIPES_KEY = 'cineduo_room_swipes';
@@ -72,6 +73,8 @@ export async function createRoom({ roomName, displayName }) {
         { user_id: userId, display_name: displayName, color: 'sky', role: 'owner' },
       ],
     };
+    const prevRooms = loadLocalJson(LOCAL_ROOMS_KEY, []);
+    saveLocalJson(LOCAL_ROOMS_KEY, [session, ...prevRooms.filter((x) => x.room.id !== session.room.id)]);
     saveLocalSession(session);
     return session;
   }
@@ -114,6 +117,8 @@ export async function joinRoomByCode({ inviteCode, displayName }) {
       user: { id: userId, display_name: displayName, color: 'orange', role: 'member' },
       members: [{ user_id: userId, display_name: displayName, color: 'orange', role: 'member' }],
     };
+    const prevRooms = loadLocalJson(LOCAL_ROOMS_KEY, []);
+    saveLocalJson(LOCAL_ROOMS_KEY, [session, ...prevRooms.filter((x) => x.room.id !== session.room.id)]);
     saveLocalSession(session);
     return session;
   }
@@ -136,6 +141,61 @@ export async function joinRoomByCode({ inviteCode, displayName }) {
     room,
     user: { id: userId, display_name: displayName, color: 'orange', role: 'member' },
     members: members || [],
+  };
+  saveLocalSession(session);
+  return session;
+}
+
+/**
+ * Elenca tutte le stanze di cui fa parte l'utente attivo (con i membri di ciascuna stanza).
+ */
+export async function listMyRooms(userId) {
+  if (!userId) return [];
+
+  if (!hasSupabaseConfig || !supabase || String(userId).startsWith('local-')) {
+    const list = loadLocalJson(LOCAL_ROOMS_KEY, []);
+    return list.map((s) => ({
+      room: s.room,
+      myMember: s.user,
+      members: s.members || [],
+    }));
+  }
+
+  const { data: memberships, error } = await supabase
+    .from('room_members')
+    .select('room_id, display_name, color, role, rooms(*)')
+    .eq('user_id', userId);
+
+  if (error || !memberships?.length) return [];
+
+  const roomIds = memberships.map((m) => m.room_id);
+  const { data: allMembers } = await supabase
+    .from('room_members')
+    .select('*')
+    .in('room_id', roomIds);
+
+  return memberships
+    .filter((m) => m.rooms)
+    .map((m) => ({
+      room: m.rooms,
+      myMember: {
+        id: userId,
+        display_name: m.display_name,
+        color: m.color,
+        role: m.role,
+      },
+      members: (allMembers || []).filter((mem) => mem.room_id === m.room_id),
+    }));
+}
+
+/**
+ * Cambia stanza attiva senza perdere le altre né fare logout.
+ */
+export function switchActiveRoom(entry) {
+  const session = {
+    room: entry.room,
+    user: entry.myMember,
+    members: entry.members || [],
   };
   saveLocalSession(session);
   return session;

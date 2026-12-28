@@ -43,6 +43,8 @@ import {
 import {
   createRoom,
   joinRoomByCode,
+  listMyRooms,
+  switchActiveRoom,
   loadLocalSession,
   saveLocalSession,
   subscribeRoomData,
@@ -60,6 +62,7 @@ import StarRating from './components/StarRating.jsx';
 import DetailModal from './components/DetailModal.jsx';
 import PickerModal from './components/PickerModal.jsx';
 import MatchModal from './components/MatchModal.jsx';
+import RoomSwitcher from './components/RoomSwitcher.jsx';
 
 const PROVIDERS_KEY = 'cineduo_provider_ids';
 
@@ -150,6 +153,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
+  const [roomModalMode, setRoomModalMode] = useState(null); // null | 'create' | 'join'
+  const [myRooms, setMyRooms] = useState([]);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState('');
 
@@ -175,14 +180,46 @@ export default function App() {
     );
   };
 
-  // Intercetta link diretto `/join/:code`
+  // Intercetta link diretto `/join/:code` (sia per nuovi utenti che per chi è già in un'altra stanza!)
   useEffect(() => {
     const m = window.location.pathname.match(/^\/join\/([A-Za-z0-9]+)/);
-    if (m && !session) {
-      setInviteCode(m[1].toUpperCase());
+    if (!m) return;
+    const code = m[1].toUpperCase();
+    setInviteCode(code);
+    if (!session) {
       setView('join');
+    } else if (session.room.invite_code !== code) {
+      setDisplayName(session.user.display_name || '');
+      setRoomModalMode('join');
+      setError('');
     }
-  }, [session]);
+  }, [session?.room?.id]);
+
+  // Carica tutte le stanze dell'utente attivo
+  const refreshMyRooms = async (userId = session?.user?.id) => {
+    if (!userId) {
+      setMyRooms([]);
+      return;
+    }
+    try {
+      const list = await listMyRooms(userId);
+      setMyRooms(list);
+    } catch {
+      // ignora errore silenziosamente
+    }
+  };
+
+  useEffect(() => {
+    refreshMyRooms(session?.user?.id);
+  }, [session?.user?.id, session?.room?.id]);
+
+  const handleSwitchRoom = (entry) => {
+    const next = switchActiveRoom(entry);
+    setSession(next);
+    setMembers(next.members || []);
+    setActiveTab('home');
+    showToast(`Switched to ${next.room.name}`);
+  };
 
   // Chiusura modali con tasto Escape (rispettando lo z-order)
   useEffect(() => {
@@ -190,6 +227,7 @@ export default function App() {
       if (e.key !== 'Escape') return;
       if (detailItem) setDetailItem(null);
       else if (legalOpen) setLegalOpen(false);
+      else if (roomModalMode) setRoomModalMode(null);
       else if (matchOpen) setMatchOpen(false);
       else if (pickerOpen) setPickerOpen(false);
       else if (settingsOpen) setSettingsOpen(false);
@@ -197,7 +235,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [detailItem, legalOpen, matchOpen, pickerOpen, settingsOpen, inviteOpen]);
+  }, [detailItem, legalOpen, roomModalMode, matchOpen, pickerOpen, settingsOpen, inviteOpen]);
 
   // Sottoscrive ai dati della stanza attiva + Presence online
   useEffect(() => {
@@ -1038,17 +1076,23 @@ export default function App() {
       {/* Header */}
       <header className="sticky top-0 z-40 h-16 border-b border-white/[0.08] bg-[#0b0c10]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-4 md:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-zinc-950">
-              <Film className="h-5 w-5" />
-            </span>
-            <div className="leading-tight">
-              <div className="font-display text-base font-bold text-white">{session.room.name}</div>
-              <div className="text-[11px] text-zinc-400">
-                CineDuo · {session.user.display_name}
-              </div>
-            </div>
-          </div>
+          <RoomSwitcher
+            activeSession={session}
+            myRooms={myRooms}
+            onSwitchRoom={handleSwitchRoom}
+            onOpenCreate={() => {
+              setRoomName('');
+              setDisplayName(session.user.display_name || '');
+              setError('');
+              setRoomModalMode('create');
+            }}
+            onOpenJoin={() => {
+              setInviteCode('');
+              setDisplayName(session.user.display_name || '');
+              setError('');
+              setRoomModalMode('join');
+            }}
+          />
 
           <nav className="hidden items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] p-1 md:flex">
             {navItems.map((nav) => (
@@ -1817,6 +1861,118 @@ export default function App() {
                 <LogOut className="h-3.5 w-3.5" /> {t(lang, 'leaveRoom')}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {roomModalMode && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          onClick={() => setRoomModalMode(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="animate-fade-in-up relative w-full max-w-md rounded-3xl border border-white/15 bg-[#141722] p-6 shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setRoomModalMode(null)}
+              aria-label="Close"
+              className="absolute right-4 top-4 rounded-full border border-white/15 p-1.5 text-zinc-300"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <h2 className="font-display text-xl font-bold text-white">
+              {roomModalMode === 'create' ? t(lang, 'createRoom') : t(lang, 'haveInvite')}
+            </h2>
+            <p className="mt-1 text-xs text-zinc-400">
+              Your personal watched movies, ratings &amp; notes stay synced across all your rooms.
+            </p>
+            <form
+              onSubmit={async (e) => {
+                if (roomModalMode === 'create') {
+                  await handleCreateRoom(e);
+                } else {
+                  await handleJoinRoom(e);
+                }
+                setRoomModalMode(null);
+              }}
+              className="mt-4 space-y-3.5"
+            >
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                  {t(lang, 'yourName')}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Alex"
+                  className="w-full rounded-xl border border-white/15 bg-[#0e1017] px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400/60"
+                />
+              </div>
+
+              {roomModalMode === 'create' ? (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                    {t(lang, 'roomName')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={roomName}
+                    onChange={(e) => setRoomName(e.target.value)}
+                    placeholder="Dad & Sofia"
+                    className="w-full rounded-xl border border-white/15 bg-[#0e1017] px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400/60"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-zinc-300">
+                    {t(lang, 'inviteCode')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={8}
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                    placeholder="7K4P9M"
+                    className="w-full rounded-xl border border-white/15 bg-[#0e1017] px-3.5 py-2.5 font-mono text-sm uppercase tracking-widest text-white outline-none focus:border-amber-400/60"
+                  />
+                </div>
+              )}
+
+              {error && (
+                <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setRoomModalMode(null)}
+                  className="cursor-pointer rounded-xl border border-white/15 px-4 py-2.5 text-xs font-semibold text-zinc-300 hover:bg-white/[0.06]"
+                >
+                  {t(lang, 'back')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="flex-1 cursor-pointer rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:opacity-50"
+                >
+                  {authLoading
+                    ? '...'
+                    : roomModalMode === 'create'
+                    ? t(lang, 'createRoom')
+                    : t(lang, 'enterRoom')}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
