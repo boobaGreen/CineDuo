@@ -38,6 +38,8 @@ import {
   searchMulti,
   discoverByMood,
   getRecommendations,
+  getTrending,
+  getPosterUrl,
   STREAMING_PROVIDERS,
 } from './lib/tmdb.js';
 import {
@@ -143,6 +145,7 @@ export default function App() {
   const [recs, setRecs] = useState([]);
   const [recsSeedTitles, setRecsSeedTitles] = useState([]);
   const [loadingRecs, setLoadingRecs] = useState(false);
+  const [landingPreview, setLandingPreview] = useState([]);
   const recsHydratedRef = useRef(false);
 
   // Modali
@@ -179,6 +182,23 @@ export default function App() {
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   };
+
+  // Carica locandine reali TMDB per l'anteprima live nella landing
+  useEffect(() => {
+    if (session) return;
+    let cancelled = false;
+    getTrending(1)
+      .then((res) => {
+        if (!cancelled) {
+          const withPosters = (res.items || []).filter((it) => it.poster_path).slice(0, 4);
+          setLandingPreview(withPosters);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [session, lang]);
 
   // Intercetta link diretto `/join/:code` (sia per nuovi utenti che per chi è già in un'altra stanza!)
   useEffect(() => {
@@ -865,67 +885,91 @@ export default function App() {
                       </span>
                     </div>
 
-                    {/* Mock match banner */}
-                    <div className="flex items-center justify-between rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-400/18 to-amber-500/5 px-3.5 py-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-xl">🎈</span>
-                        <div className="leading-tight">
-                          <div className="text-[11px] font-bold text-amber-200">
-                            {lang === 'it' ? 'È un Match per stasera!' : 'Tonight’s Match!'}
+                    {/* Mock match banner with real poster */}
+                    {(() => {
+                      const matchItem = landingPreview[3] || landingPreview[0] || null;
+                      return (
+                        <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-400/18 to-amber-500/5 px-3 py-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            {matchItem?.poster_path ? (
+                              <img
+                                src={getPosterUrl(matchItem.poster_path)}
+                                alt={matchItem.title}
+                                className="h-10 w-7 shrink-0 rounded-md object-cover shadow"
+                              />
+                            ) : (
+                              <span className="text-xl">🎈</span>
+                            )}
+                            <div className="min-w-0 leading-tight">
+                              <div className="text-[11px] font-bold text-amber-200">
+                                🎈 {lang === 'it' ? 'È un Match per stasera!' : 'Tonight’s Match!'}
+                              </div>
+                              <div className="truncate text-[10px] text-amber-100/80">
+                                {matchItem
+                                  ? `${matchItem.title}${matchItem.year ? ` · ${matchItem.year}` : ''}`
+                                  : 'Trending tonight'}
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-[10px] text-amber-100/75">
-                            Past Lives · 2023 · MUBI
-                          </div>
+                          <span className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-[9px] font-extrabold tracking-wide text-zinc-950 shadow">
+                            PLAY
+                          </span>
                         </div>
-                      </div>
-                      <span className="rounded-lg bg-amber-400 px-2.5 py-1 text-[9px] font-extrabold tracking-wide text-zinc-950 shadow">
-                        PLAY
-                      </span>
-                    </div>
+                      );
+                    })()}
 
-                    {/* Mock poster cards with authentic cinema styling & cross-status */}
+                    {/* Real live TMDB posters with cross-status badges */}
                     <div className="grid grid-cols-3 gap-2.5">
                       {[
                         {
-                          title: 'Parasite',
-                          score: '8.5',
                           badge: lang === 'it' ? 'Entrambi' : 'Both',
-                          bg: 'from-emerald-800/80 via-emerald-950/85 to-[#0b0d13]',
                           pill: 'bg-emerald-500/95 text-emerald-50',
                         },
                         {
-                          title: 'Dune 2',
-                          score: '8.3',
                           badge: lang === 'it' ? 'Solo Alex' : 'Only Alex',
-                          bg: 'from-amber-700/75 via-stone-900/85 to-[#0b0d13]',
                           pill: 'bg-sky-600/95 text-sky-50',
                         },
                         {
-                          title: 'La La Land',
-                          score: '8.0',
                           badge: lang === 'it' ? 'Nuovo' : 'New',
-                          bg: 'from-indigo-700/80 via-slate-900/85 to-[#0b0d13]',
                           pill: 'bg-zinc-900/95 text-zinc-100 ring-1 ring-white/20',
                         },
-                      ].map((card) => (
-                        <div
-                          key={card.title}
-                          className={`group relative flex aspect-[2/3] flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br p-2 transition duration-300 hover:-translate-y-0.5 hover:border-white/25 ${card.bg}`}
-                        >
-                          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(255,255,255,0.16),transparent_55%)]" />
-                          <span className="relative self-end rounded bg-black/45 px-1 py-0.5 text-[8px] font-bold text-amber-300 backdrop-blur">
-                            ★ {card.score}
-                          </span>
-                          <div className="relative space-y-1">
-                            <div className="truncate font-display text-[10px] font-bold text-white drop-shadow">
-                              {card.title}
+                      ].map((slot, idx) => {
+                        const real = landingPreview[idx];
+                        return (
+                          <div
+                            key={idx}
+                            className="group relative aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-zinc-900/90 shadow-lg transition duration-300 hover:-translate-y-0.5 hover:border-white/25"
+                          >
+                            {real?.poster_path ? (
+                              <img
+                                src={getPosterUrl(real.poster_path)}
+                                alt={real.title}
+                                className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                              />
+                            ) : (
+                              <div className="h-full w-full animate-pulse bg-white/[0.06]" />
+                            )}
+                            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+                            {real?.vote_average > 0 && (
+                              <span className="absolute right-1.5 top-1.5 rounded bg-black/65 px-1 py-0.5 text-[8px] font-bold text-amber-300 backdrop-blur">
+                                ★ {real.vote_average}
+                              </span>
+                            )}
+                            <div className="absolute inset-x-1.5 bottom-1.5 space-y-1">
+                              {real?.title && (
+                                <div className="truncate font-display text-[10px] font-bold text-white drop-shadow">
+                                  {real.title}
+                                </div>
+                              )}
+                              <span
+                                className={`inline-block rounded-full px-1.5 py-0.5 text-[8px] font-bold shadow ${slot.pill}`}
+                              >
+                                {slot.badge}
+                              </span>
                             </div>
-                            <span className={`inline-block rounded-full px-1.5 py-0.5 text-[8px] font-bold shadow ${card.pill}`}>
-                              {card.badge}
-                            </span>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     {/* Mock dual ratings & providers */}
