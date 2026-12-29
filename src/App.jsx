@@ -1653,7 +1653,7 @@ export default function App() {
                   return (
                     <div
                       key={it.id}
-                      className="flex gap-3 rounded-2xl border border-white/[0.08] bg-[#141722] p-3"
+                      className="flex gap-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141722] p-3"
                     >
                       <button
                         type="button"
@@ -1666,7 +1666,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setDetailItem(it)}
-                          className="block max-w-full cursor-pointer truncate font-display font-bold text-white hover:text-amber-300"
+                          className="line-clamp-2 block w-full max-w-full cursor-pointer break-words text-left font-display font-bold leading-snug text-white hover:text-amber-300"
                         >
                           {it.title}
                         </button>
@@ -1758,7 +1758,7 @@ export default function App() {
                   return (
                     <div
                       key={entry.key}
-                      className="flex gap-3 rounded-2xl border border-white/[0.08] bg-[#141722] p-3.5"
+                      className="flex gap-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141722] p-3.5"
                     >
                       <button
                         type="button"
@@ -1768,11 +1768,11 @@ export default function App() {
                         <Poster item={entry} compact />
                       </button>
                       <div className="min-w-0 flex-1 space-y-2">
-                        <div>
+                        <div className="min-w-0">
                           <button
                             type="button"
                             onClick={() => setDetailItem(entry)}
-                            className="block max-w-full cursor-pointer truncate font-display font-bold text-white hover:text-amber-300"
+                            className="line-clamp-2 block w-full max-w-full cursor-pointer break-words text-left font-display font-bold leading-snug text-white hover:text-amber-300"
                           >
                             {entry.title}
                           </button>
