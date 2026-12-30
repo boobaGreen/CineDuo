@@ -1919,7 +1919,7 @@ export default function App() {
                           </span>
                         </div>
                         {it.shared_note && (
-                          <p className="mt-1.5 line-clamp-1 text-xs text-zinc-400">
+                          <p className="mt-1.5 line-clamp-3 break-words text-xs leading-snug text-zinc-400">
                             “{it.shared_note}”
                           </p>
                         )}
