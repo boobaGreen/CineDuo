@@ -4,6 +4,7 @@ import {
   Heart,
   Users,
   Sparkles,
+  ArrowLeft,
   ArrowRight,
   KeyRound,
   Copy,
@@ -153,6 +154,7 @@ export default function App() {
   // Consigliati
   const [recs, setRecs] = useState([]);
   const [recsSeedTitles, setRecsSeedTitles] = useState([]);
+  const [recsTypeFilter, setRecsTypeFilter] = useState('all'); // 'all' | 'movie' | 'tv'
   const [loadingRecs, setLoadingRecs] = useState(false);
   const [landingPreview, setLandingPreview] = useState([]);
   const recsHydratedRef = useRef(false);
@@ -1562,15 +1564,24 @@ export default function App() {
                     </p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => refreshRecs(true)}
-                  disabled={loadingRecs}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loadingRecs ? 'animate-spin' : ''}`} />
-                  {t(lang, 'refresh')}
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => refreshRecs(true)}
+                    disabled={loadingRecs}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-white/[0.08] disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${loadingRecs ? 'animate-spin' : ''}`} />
+                    {t(lang, 'refresh')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('recs')}
+                    className="cursor-pointer whitespace-nowrap px-1 text-xs font-semibold text-amber-300 hover:underline"
+                  >
+                    {lang === 'it' ? 'Vedi tutti →' : 'See all →'}
+                  </button>
+                </div>
               </div>
 
               {loadingRecs && recs.length === 0 ? (
@@ -1581,6 +1592,94 @@ export default function App() {
                 </div>
               )}
             </section>
+          </div>
+        )}
+
+        {activeTab === 'recs' && (
+          <div className="animate-fade-in-up space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('home')}
+                  className="mb-2 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-zinc-400 transition hover:text-amber-300"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  {lang === 'it' ? 'Torna a Per Voi' : 'Back to For You'}
+                </button>
+                <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
+                  {t(lang, 'recommended')}
+                </h1>
+                {recsSeedTitles.length > 0 && (
+                  <p className="mt-1 text-sm text-zinc-400">
+                    {lang === 'it'
+                      ? `Ispirati a: ${recsSeedTitles.join(' • ')}`
+                      : `Based on: ${recsSeedTitles.join(' • ')}`}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => openMatch('discover')}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 px-4 py-2 text-xs font-bold text-zinc-950 shadow-lg shadow-amber-500/20"
+                >
+                  <Heart className="h-3.5 w-3.5" /> {t(lang, 'matchBtn')} 🎈
+                </button>
+                <button
+                  type="button"
+                  onClick={() => refreshRecs(true)}
+                  disabled={loadingRecs}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/[0.12] disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingRecs ? 'animate-spin' : ''}`} />
+                  {t(lang, 'refresh')}
+                </button>
+              </div>
+            </div>
+
+            <div className="inline-flex rounded-2xl border border-white/[0.08] bg-[#141722] p-1">
+              {[
+                { id: 'all', label: `${lang === 'it' ? 'Tutti' : 'All'} (${recs.length})` },
+                { id: 'movie', label: lang === 'it' ? 'Film' : 'Movies' },
+                { id: 'tv', label: lang === 'it' ? 'Serie TV' : 'TV Series' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setRecsTypeFilter(opt.id)}
+                  className={`cursor-pointer rounded-xl px-4 py-1.5 text-xs font-semibold transition ${
+                    recsTypeFilter === opt.id
+                      ? 'bg-[#202536] text-amber-300'
+                      : 'text-zinc-400 hover:text-zinc-100'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {(() => {
+              const filteredRecs =
+                recsTypeFilter === 'all'
+                  ? recs
+                  : recs.filter((it) => it.media_type === recsTypeFilter);
+              if (filteredRecs.length === 0) {
+                return (
+                  <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-zinc-400">
+                    {lang === 'it'
+                      ? 'Nessun titolo in questo filtro. Premi Aggiorna per nuovi consigli.'
+                      : 'No titles in this filter. Hit Refresh for new picks.'}
+                  </div>
+                );
+              }
+              return (
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                  {filteredRecs.map((it) => renderMediaCard(it))}
+                </div>
+              );
+            })()}
           </div>
         )}
 
