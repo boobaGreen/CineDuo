@@ -140,6 +140,7 @@ export default function App() {
   const [exploreTotalPages, setExploreTotalPages] = useState(1);
   const [loadingExplore, setLoadingExplore] = useState(false);
   const [diaryFilter, setDiaryFilter] = useState('all');
+  const [diaryQuery, setDiaryQuery] = useState('');
 
   // Consigliati
   const [recs, setRecs] = useState([]);
@@ -719,12 +720,31 @@ export default function App() {
       if (diaryFilter === 'both' && !(myWatched && otherWatched)) return;
       if (diaryFilter === 'mine' && !(myWatched && !otherWatched)) return;
       if (diaryFilter === 'partner' && !(!myWatched && otherWatched)) return;
+      const q = diaryQuery.trim().toLowerCase();
+      const title = ri?.title || `#${mine?.tmdb_id || other?.tmdb_id}`;
+      const year = ri?.year || '';
+      if (q) {
+        const hay = [
+          title,
+          year,
+          mine?.personal_note,
+          mine?.personal_comment,
+          other?.personal_note,
+          other?.personal_comment,
+          ri?.shared_note,
+          ri?.shared_comment,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return;
+      }
       entries.push({
         key: k,
         media_type: mine?.media_type || other?.media_type || ri?.media_type,
         tmdb_id: mine?.tmdb_id || other?.tmdb_id || ri?.tmdb_id,
-        title: ri?.title || `#${mine?.tmdb_id || other?.tmdb_id}`,
-        year: ri?.year || '',
+        title,
+        year,
         poster_path: ri?.poster_path || null,
         mine,
         other,
@@ -734,7 +754,7 @@ export default function App() {
       });
     });
     return entries;
-  }, [myMoviesMap, partnerMoviesMap, roomItemsMap, diaryFilter]);
+  }, [myMoviesMap, partnerMoviesMap, roomItemsMap, diaryFilter, diaryQuery]);
 
   const legalModal = legalOpen && (
     <div
@@ -1710,6 +1730,32 @@ export default function App() {
 
         {activeTab === 'diary' && (
           <div className="space-y-4">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <input
+                type="search"
+                value={diaryQuery}
+                onChange={(e) => setDiaryQuery(e.target.value)}
+                placeholder={
+                  lang === 'it'
+                    ? 'Cerca nel diario per titolo, anno o nota...'
+                    : 'Search diary by title, year, or note...'
+                }
+                aria-label="Search diary"
+                className="w-full rounded-2xl border border-white/10 bg-[#141722] py-2.5 pl-10 pr-10 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-amber-400/50"
+              />
+              {diaryQuery && (
+                <button
+                  type="button"
+                  onClick={() => setDiaryQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
               {[
                 { id: 'all', label: 'All' },
@@ -1734,7 +1780,29 @@ export default function App() {
 
             {diaryEntries.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-zinc-400">
-                No watched titles in this filter yet.
+                <div>
+                  {diaryQuery.trim()
+                    ? lang === 'it'
+                      ? `Nessun risultato per «${diaryQuery.trim()}».`
+                      : `No results for “${diaryQuery.trim()}”.`
+                    : lang === 'it'
+                    ? 'Nessun titolo visto in questo filtro.'
+                    : 'No watched titles in this filter yet.'}
+                </div>
+                {diaryQuery.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const q = diaryQuery.trim();
+                      setQuery(q);
+                      setActiveTab('explore');
+                    }}
+                    className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2 text-xs font-bold text-amber-200 hover:bg-amber-400/25"
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                    {lang === 'it' ? 'Cerca in Esplora' : 'Search in Explore'}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
