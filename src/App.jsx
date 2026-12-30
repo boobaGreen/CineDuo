@@ -1242,9 +1242,8 @@ export default function App() {
 
   // --- ACTIVE ROOM WORKSPACE ---
   const navItems = [
-    { id: 'home', label: t(lang, 'tabHome'), icon: Sparkles },
+    { id: 'home', label: t(lang, 'tabHome'), icon: Sparkles, count: stats.watchlist },
     { id: 'explore', label: t(lang, 'tabExplore'), icon: Search },
-    { id: 'watchlist', label: t(lang, 'tabWatchlist'), icon: Bookmark, count: stats.watchlist },
     { id: 'diary', label: t(lang, 'tabDiary'), icon: BookOpen },
   ];
 
@@ -1375,7 +1374,9 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab(nav.id)}
                 className={`flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-                  activeTab === nav.id ? 'bg-[#1e2230] text-white' : 'text-zinc-400 hover:text-white'
+                  activeTab === nav.id || (nav.id === 'home' && activeTab === 'recs')
+                    ? 'bg-[#1e2230] text-white'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 <span>{nav.label}</span>
@@ -1468,6 +1469,14 @@ export default function App() {
                   >
                     <Dices className="h-4 w-4" /> {t(lang, 'pickRandom')}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('recs')}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/[0.12]"
+                  >
+                    <Sparkles className="h-4 w-4 text-amber-300" />
+                    {lang === 'it' ? 'Consigliati' : 'For You'}
+                  </button>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2.5">
@@ -1476,7 +1485,10 @@ export default function App() {
                     label: t(lang, 'statWatchlist'),
                     val: stats.watchlist,
                     tone: 'text-amber-300',
-                    onClick: () => setActiveTab('watchlist'),
+                    onClick: () =>
+                      document
+                        .getElementById('ready-tonight-section')
+                        ?.scrollIntoView({ behavior: 'smooth' }),
                   },
                   {
                     label: t(lang, 'statBoth'),
@@ -1510,21 +1522,19 @@ export default function App() {
               </div>
             </section>
 
-            {/* Ready for tonight */}
-            <section>
+            {/* Full Watchlist integrated in Tonight (zero redundancy!) */}
+            <section id="ready-tonight-section" className="scroll-mt-20">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold text-white">
-                  {t(lang, 'readyTonight')}
+                  {t(lang, 'readyTonight')} ({watchlistItems.length})
                 </h2>
-                {watchlistItems.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('watchlist')}
-                    className="cursor-pointer text-xs font-semibold text-amber-300 hover:underline"
-                  >
-                    {t(lang, 'tabWatchlist')} →
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('explore')}
+                  className="cursor-pointer text-xs font-semibold text-amber-300 hover:underline"
+                >
+                  + {t(lang, 'tabExplore')}
+                </button>
               </div>
               {watchlistItems.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-zinc-400">
@@ -1545,7 +1555,6 @@ export default function App() {
                       const bMatch = tonightMatchKeys.has(movieKey(b.media_type, b.tmdb_id)) ? 1 : 0;
                       return bMatch - aMatch || (b.updated_at || 0) - (a.updated_at || 0);
                     })
-                    .slice(0, 10)
                     .map((it) => renderMediaCard(it))}
                 </div>
               )}
@@ -2120,22 +2129,27 @@ export default function App() {
         · {t(lang, 'tmdbAttribution')}
       </footer>
 
-      {/* Mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[68px] grid-cols-4 border-t border-white/[0.08] bg-[#0b0c10]/90 backdrop-blur-xl md:hidden">
+      {/* Mobile bottom nav (3 clean tabs: Tonight · Explore · Diary) */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[68px] grid-cols-3 border-t border-white/[0.08] bg-[#0b0c10]/90 backdrop-blur-xl md:hidden">
         {navItems.map((nav) => {
           const Icon = nav.icon;
-          const active = activeTab === nav.id;
+          const active = activeTab === nav.id || (nav.id === 'home' && activeTab === 'recs');
           return (
             <button
               key={nav.id}
               type="button"
               onClick={() => setActiveTab(nav.id)}
-              className={`flex cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-semibold ${
+              className={`relative flex cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-semibold ${
                 active ? 'text-amber-400' : 'text-zinc-500'
               }`}
             >
               <Icon className="h-5 w-5" />
               <span>{nav.label}</span>
+              {nav.id === 'home' && stats.watchlist > 0 && (
+                <span className="absolute right-[calc(50%-22px)] top-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-extrabold text-zinc-950">
+                  {stats.watchlist}
+                </span>
+              )}
             </button>
           );
         })}
