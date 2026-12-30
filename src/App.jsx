@@ -77,9 +77,14 @@ const EXPLORE_MOODS = [
   { id: 'mistero', label: '🔎 Mystery' },
   { id: 'drammatico', label: '🎭 Drama' },
   { id: 'corto', label: '⏱️ Under 1h40m' },
+  { id: 'azione', label: '💥 Action' },
+  { id: 'crime', label: '🔪 Crime' },
+  { id: 'fantasy', label: '🧙 Fantasy' },
   { id: 'scifi', label: '🚀 Sci-Fi' },
   { id: 'animazione', label: '✨ Animation' },
   { id: 'documentario', label: '🎞️ Documentary' },
+  { id: 'horror', label: '👻 Horror' },
+  { id: 'storico', label: '🏛️ History' },
   { id: 'italiano', label: 'IT Italian' },
   { id: 'francese', label: 'FR French' },
   { id: 'asiatico', label: '🌏 Asian' },
@@ -135,6 +140,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [query, setQuery] = useState('');
   const [exploreMood, setExploreMood] = useState('trending');
+  const [exploreDecade, setExploreDecade] = useState('all');
+  const [exploreSortBy, setExploreSortBy] = useState('popularity.desc');
+  const [showExploreDecade, setShowExploreDecade] = useState(false);
   const [exploreItems, setExploreItems] = useState([]);
   const [explorePage, setExplorePage] = useState(1);
   const [exploreTotalPages, setExploreTotalPages] = useState(1);
@@ -420,9 +428,24 @@ export default function App() {
         try {
           const res = query.trim()
             ? await searchMulti(query, 1)
-            : await discoverByMood(exploreMood, { page: 1, providerIds });
+            : await discoverByMood(exploreMood, {
+                page: 1,
+                decade: exploreDecade,
+                sortBy: exploreSortBy,
+                providerIds,
+              });
           if (!cancelled) {
-            setExploreItems(res.items || []);
+            let list = res.items || [];
+            if (query.trim()) {
+              if (exploreSortBy === 'vote_average.desc') {
+                list = [...list].sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0));
+              } else if (exploreSortBy === 'primary_release_date.desc') {
+                list = [...list].sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
+              } else if (exploreSortBy === 'title.asc') {
+                list = [...list].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+              }
+            }
+            setExploreItems(list);
             setExploreTotalPages(res.totalPages || 1);
           }
         } catch {
@@ -437,7 +460,7 @@ export default function App() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [session, query, exploreMood, lang, region, providerIds.join(',')]);
+  }, [session, query, exploreMood, exploreDecade, exploreSortBy, lang, region, providerIds.join(',')]);
 
   const loadMoreExplore = async () => {
     if (loadingExplore || explorePage >= exploreTotalPages) return;
@@ -446,7 +469,12 @@ export default function App() {
     try {
       const res = query.trim()
         ? await searchMulti(query, nextPage)
-        : await discoverByMood(exploreMood, { page: nextPage, providerIds });
+        : await discoverByMood(exploreMood, {
+            page: nextPage,
+            decade: exploreDecade,
+            sortBy: exploreSortBy,
+            providerIds,
+          });
       const seen = new Set(exploreItems.map((i) => movieKey(i.media_type, i.tmdb_id)));
       const merged = [
         ...exploreItems,
@@ -1565,13 +1593,23 @@ export default function App() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t(lang, 'searchPlaceholder')}
-                className="w-full rounded-2xl border border-white/15 bg-[#141722] py-3 pl-10 pr-4 text-sm text-white outline-none focus:border-amber-400/50"
+                className="w-full rounded-2xl border border-white/10 bg-[#141722] py-2.5 pl-10 pr-10 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-amber-400/50"
               />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
             {!query.trim() && (
-              <>
-                <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              <div className="flex items-center gap-1.5">
+                <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1">
                   {EXPLORE_MOODS.map((m) => (
                     <button
                       key={m.id}
@@ -1587,31 +1625,114 @@ export default function App() {
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowExploreDecade((s) => !s)}
+                  className={`mb-1 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition md:hidden ${
+                    showExploreDecade || exploreDecade !== 'all'
+                      ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
+                      : 'border-white/10 bg-[#141722] text-zinc-300'
+                  }`}
+                >
+                  <span>{lang === 'it' ? 'Decennio' : 'Decade'}</span>
+                  {exploreDecade !== 'all' && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                  )}
+                </button>
+              </div>
+            )}
 
-                {/* Quick streaming subscriptions filter */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 pr-1 text-[11px] font-semibold text-zinc-500">
-                    <Tv className="h-3.5 w-3.5" /> {region}:
-                  </span>
-                  {STREAMING_PROVIDERS.map((p) => {
-                    const active = providerIds.includes(p.id);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => toggleProvider(p.id)}
-                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
-                          active
-                            ? 'border-sky-400/50 bg-sky-500/15 text-sky-200'
-                            : 'border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-zinc-200'
-                        }`}
-                      >
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
+            {/* Decade (always visible on desktop, toggleable on mobile) + Sort (always visible!) */}
+            <div className="flex flex-col gap-2.5 rounded-2xl border border-white/[0.08] bg-[#141722]/75 p-3 md:flex-row md:items-center md:justify-between">
+              <div
+                className={`${
+                  showExploreDecade ? 'flex' : 'hidden'
+                } flex-wrap items-center gap-1.5 md:flex`}
+              >
+                <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  {lang === 'it' ? 'Decennio' : 'Decade'}
+                </span>
+                {[
+                  { id: 'all', label: lang === 'it' ? 'Tutti' : 'All' },
+                  { id: '2020s', label: '2020s' },
+                  { id: '2010s', label: '2010s' },
+                  { id: '2000s', label: '2000s' },
+                  { id: '1990s', label: '1990s' },
+                  { id: 'classici', label: lang === 'it' ? 'Classici' : 'Classics' },
+                ].map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setExploreDecade(d.id)}
+                    className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      exploreDecade === d.id
+                        ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
+                        : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 md:justify-end">
+                <select
+                  value={exploreSortBy}
+                  onChange={(e) => setExploreSortBy(e.target.value)}
+                  aria-label="Sort results"
+                  className="w-full cursor-pointer rounded-xl border border-white/10 bg-[#0e1017] px-3 py-1.5 text-xs font-semibold text-zinc-200 outline-none focus:border-amber-400/50 md:w-auto"
+                >
+                  <option value="popularity.desc">
+                    {lang === 'it' ? 'Ordina: Popolarità' : 'Sort: Popularity'}
+                  </option>
+                  <option value="vote_average.desc">
+                    {lang === 'it' ? 'Ordina: Voto più alto' : 'Sort: Top Rated'}
+                  </option>
+                  <option value="primary_release_date.desc">
+                    {lang === 'it' ? 'Ordina: Più recenti' : 'Sort: Newest'}
+                  </option>
+                  <option value="title.asc">
+                    {lang === 'it' ? 'Ordina: A–Z (Nome)' : 'Sort: A–Z (Title)'}
+                  </option>
+                </select>
+                {(exploreDecade !== 'all' || exploreSortBy !== 'popularity.desc') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExploreDecade('all');
+                      setExploreSortBy('popularity.desc');
+                    }}
+                    className="shrink-0 cursor-pointer text-[11px] font-semibold text-amber-400 hover:underline"
+                  >
+                    {lang === 'it' ? 'Azzera' : 'Reset'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {!query.trim() && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 pr-1 text-[11px] font-semibold text-zinc-500">
+                  <Tv className="h-3.5 w-3.5" /> {region}:
+                </span>
+                {STREAMING_PROVIDERS.map((p) => {
+                  const active = providerIds.includes(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => toggleProvider(p.id)}
+                      className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        active
+                          ? 'border-sky-400/50 bg-sky-500/15 text-sky-200'
+                          : 'border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {p.name}
+                    </button>
+                  );
+                })}
+              </div>
             )}
 
             {loadingExplore && exploreItems.length === 0 ? (
