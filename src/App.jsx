@@ -845,8 +845,13 @@ export default function App() {
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-zinc-950 shadow-lg shadow-amber-500/25">
               <Film className="h-5 w-5" />
             </span>
-            <span className="font-display text-xl font-extrabold tracking-tight text-white">
-              CineDuo
+            <span className="flex items-center gap-2">
+              <span className="font-display text-xl font-extrabold tracking-tight text-white">
+                CineDuo
+              </span>
+              <span className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-zinc-400">
+                v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
+              </span>
             </span>
           </button>
 
@@ -1224,7 +1229,7 @@ export default function App() {
         </main>
 
         <footer className="relative z-10 mx-auto w-full max-w-5xl px-5 py-6 text-center text-[11px] text-zinc-500">
-          CineDuo ·{' '}
+          CineDuo v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'} ·{' '}
           <button
             type="button"
             onClick={() => setLegalOpen(true)}
@@ -2118,7 +2123,7 @@ export default function App() {
       </main>
 
       <footer className="relative z-10 mx-auto max-w-6xl px-4 pb-6 pt-2 text-center text-[11px] text-zinc-500">
-        CineDuo ·{' '}
+        CineDuo v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'} ·{' '}
         <button
           type="button"
           onClick={() => setLegalOpen(true)}
@@ -2379,6 +2384,9 @@ export default function App() {
               >
                 <Shield className="h-3.5 w-3.5" /> Privacy & Terms
               </button>
+              <span className="text-[11px] text-zinc-500">
+                v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
+              </span>
               <button
                 type="button"
                 onClick={handleLeaveRoom}

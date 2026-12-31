@@ -30,4 +30,8 @@ npm run dev
    - `VITE_SUPABASE_ANON_KEY` (`Config`, `Publishable key` `sb_publishable_...`)
 3. Vedi anche [ROADMAP.md](ROADMAP.md) per analisi competitor, costi, monetizzazione e scenari di crescita.
 
+## Versionamento & Changelog
+- La versione mostrata nel frontend (header/footer landing, footer app e Impostazioni) è letta automaticamente da `package.json` tramite `__APP_VERSION__` in `vite.config.js`.
+- Cronologia delle modifiche: [CHANGELOG.md](CHANGELOG.md).
+
 > *This product uses the TMDB API but is not endorsed or certified by TMDB.*
